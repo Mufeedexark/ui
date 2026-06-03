@@ -1,0 +1,375 @@
+<section class="subscription-drawer">
+  <div class="subscription-drawer__header">
+    <div>
+      <p class="section-kicker">{{ mode() === 'edit' ? 'Edit subscription' : 'New subscription' }}</p>
+      <h2>{{ headerTitle() }}</h2>
+      <p>{{ headerDescription() }}</p>
+    </div>
+
+    <div class="subscription-drawer__header-actions">
+      <button mat-stroked-button type="button" (click)="cancel.emit()">Cancel</button>
+      <button mat-flat-button type="submit" form="subscription-form" [disabled]="submitting()">
+        {{ submitLabel() }}
+      </button>
+    </div>
+  </div>
+
+  <mat-divider />
+
+  <form id="subscription-form" [formGroup]="form" (ngSubmit)="submit()" class="subscription-drawer__form">
+    <section class="subscription-drawer__section">
+      <div class="subscription-drawer__section-copy">
+        <p class="section-kicker">Agreement</p>
+        <h3>Core setup</h3>
+        <p>Select the tenant, product, plan, support model, and instance key. The plan controls whether this is recurring or one-time.</p>
+      </div>
+
+      <div class="subscription-drawer__grid subscription-drawer__grid--triple">
+        <app-searchable-select
+          label="Tenant"
+          [hint]="selectedTenant() ? 'Pricing country: ' + selectedTenant()?.countryName : ''"
+          [required]="true"
+          [options]="tenantSelectOptions()"
+          [subscriptSizing]="'dynamic'"
+          formControlName="tenantId"
+        />
+
+        <app-searchable-select
+          label="Product"
+          hint="Select tenant first to load country pricing."
+          [required]="true"
+          [options]="productSelectOptions()"
+          [subscriptSizing]="'dynamic'"
+          formControlName="productId"
+        />
+
+        <app-searchable-select
+          label="Plan"
+          [hint]="!selectedTenant() ? 'Select tenant first.' : !hasSelectedProduct() ? 'Select product to load plans.' : ''"
+          [required]="true"
+          [options]="planSelectOptions()"
+          [subscriptSizing]="'dynamic'"
+          formControlName="planId"
+        />
+
+        <app-searchable-select
+          label="Support model"
+          [disabled]="!hasSelectedPlan()"
+          [hint]="!hasSelectedPlan() ? 'Select a plan first. Plan type decides available support models.' : ''"
+          [required]="true"
+          [options]="supportCoverageOptions()"
+          [subscriptSizing]="'dynamic'"
+          formControlName="supportCoverageMode"
+        />
+
+        <mat-form-field appearance="outline">
+          <mat-label>Instance key</mat-label>
+          <input matInput formControlName="instanceKey" placeholder="Store1, Branch1, HQ" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Start date</mat-label>
+          <input matInput [matDatepicker]="startDatePicker" formControlName="startDate" readonly (click)="startDatePicker.open()" />
+          <button mat-icon-button matSuffix type="button" (click)="startDatePicker.open()" aria-label="Choose start date">
+            <span class="material-symbols-outlined">calendar_month</span>
+          </button>
+          <mat-datepicker #startDatePicker />
+        </mat-form-field>
+      </div>
+
+      @if (selectedPlan(); as plan) {
+        <div class="subscription-drawer__hint">
+          <strong>{{ plan.planName }}</strong>
+          <span>
+            Plan type: {{ selectedPlanCommercialLabel() }}
+            @if (selectedPlanPrice(); as price) {
+              | {{ price.source }}: {{ price.amount }} {{ price.currency }}
+            }
+          </span>
+        </div>
+      }
+
+      @if (mode() === 'edit') {
+        <p class="subscription-drawer__note">
+          Tenant, product, plan, instance key, and start date may be locked by the API once payments exist.
+        </p>
+      }
+    </section>
+
+    @if (showSecretSection() && subscription(); as currentSubscription) {
+      <section class="subscription-drawer__section">
+        <div class="subscription-drawer__section-copy">
+          <p class="section-kicker">Validation identity</p>
+          <h3>Client credentials</h3>
+          <p>Use this subscription key and secret in the downstream application configuration for validation.</p>
+        </div>
+
+        <div class="subscription-drawer__grid subscription-drawer__grid--triple">
+          <mat-form-field appearance="outline">
+            <mat-label>Subscription key</mat-label>
+            <input matInput [value]="currentSubscription.subscriptionKey" readonly />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="subscription-drawer__full">
+            <mat-label>Subscription secret</mat-label>
+            <input matInput [value]="storedSecret() ?? ''" readonly />
+            @if (secretLoading()) {
+              <mat-hint>Loading the stored secret...</mat-hint>
+            }
+          </mat-form-field>
+        </div>
+
+        @if (!storedSecret()) {
+          <div class="subscription-drawer__empty-state">
+            <strong>Stored secret unavailable</strong>
+            <span>{{ secretEmptyMessage() }}</span>
+          </div>
+        }
+
+        <div class="subscription-drawer__secret-actions">
+          <button mat-stroked-button type="button" (click)="reissueSecretRequested.emit()">
+            Reissue secret
+          </button>
+        </div>
+      </section>
+    }
+
+    <section class="subscription-drawer__section">
+      <div class="subscription-drawer__section-copy">
+        <p class="section-kicker">Pricing</p>
+        <h3>Commercial amounts</h3>
+        <p>Capture the agreed amount, setup or installation cost, AMC terms when applicable, and any recurring server charge.</p>
+      </div>
+
+      <div class="subscription-drawer__grid subscription-drawer__grid--triple">
+        <mat-form-field appearance="outline">
+          <mat-label>Agreed amount</mat-label>
+          <input matInput type="number" min="0" step="0.01" formControlName="agreedAmount" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Currency</mat-label>
+          <input matInput formControlName="currency" maxlength="3" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Setup / installation cost</mat-label>
+          <input matInput type="number" min="0" step="0.01" formControlName="setupCostAmount" />
+          <mat-hint>Optional one-time setup amount.</mat-hint>
+        </mat-form-field>
+      </div>
+
+      @if (isAmcSupportMode()) {
+        <div class="subscription-drawer__subsection">
+          <div class="subscription-drawer__subsection-copy">
+            <h4>AMC details</h4>
+            <p>Enter the AMC commercial details and the reminder windows that should drive internal renewal notifications.</p>
+          </div>
+
+          @if (showFirstAmcIncludedToggle()) {
+            <div class="subscription-drawer__toggles subscription-drawer__toggles--subsection">
+              <mat-slide-toggle formControlName="firstAmcCycleIncluded">
+                First AMC cycle included with one-time purchase
+              </mat-slide-toggle>
+            </div>
+          }
+
+          <div class="subscription-drawer__grid subscription-drawer__grid--triple">
+            <mat-form-field appearance="outline">
+              <mat-label>AMC amount</mat-label>
+              <input matInput type="number" min="0" step="0.01" formControlName="amcAmount" />
+            </mat-form-field>
+
+            <app-searchable-select
+              label="AMC billing cycle"
+              [required]="true"
+              [options]="billingCycleOptions()"
+              [subscriptSizing]="'dynamic'"
+              formControlName="amcBillingCycle"
+            />
+
+            @if (showCustomAmcMonths()) {
+              <mat-form-field appearance="outline">
+                <mat-label>AMC cycle in months</mat-label>
+                <input matInput type="number" min="1" step="1" formControlName="amcBillingCycleInMonths" />
+              </mat-form-field>
+            }
+
+            <mat-form-field appearance="outline">
+              <mat-label>AMC start date</mat-label>
+              <input matInput [matDatepicker]="amcStartDatePicker" formControlName="amcStartDate" readonly (click)="amcStartDatePicker.open()" />
+              <button mat-icon-button matSuffix type="button" (click)="amcStartDatePicker.open()" aria-label="Choose AMC start date">
+                <span class="material-symbols-outlined">calendar_month</span>
+              </button>
+              <mat-datepicker #amcStartDatePicker />
+              @if (form.controls.amcStartDate.errors?.['pairRequired']) {
+                <mat-error>Provide both AMC dates together.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>AMC valid until</mat-label>
+              <input matInput [matDatepicker]="amcValidUntilPicker" formControlName="amcValidUntil" readonly />
+              <button mat-icon-button matSuffix type="button" disabled aria-label="AMC valid-until is calculated automatically">
+                <span class="material-symbols-outlined">auto_awesome</span>
+              </button>
+              <mat-datepicker #amcValidUntilPicker disabled />
+              <mat-hint>{{ amcValidUntilHint() }}</mat-hint>
+              @if (form.controls.amcValidUntil.errors?.['invalidRange']) {
+                <mat-error>AMC valid-until must be on or after AMC start date.</mat-error>
+              }
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>AMC soft warning days</mat-label>
+              <input matInput type="number" min="0" step="1" formControlName="amcSoftWarningDays" />
+              <mat-hint>First reminder window before AMC expiry.</mat-hint>
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>AMC final warning days</mat-label>
+              <input matInput type="number" min="0" step="1" formControlName="amcFinalWarningDays" />
+              <mat-hint>Urgent reminder window before AMC expiry.</mat-hint>
+              @if (form.controls.amcFinalWarningDays.errors?.['invalidRange']) {
+                <mat-error>AMC final warning days cannot exceed AMC soft warning days.</mat-error>
+              }
+            </mat-form-field>
+          </div>
+        </div>
+      }
+
+      <div class="subscription-drawer__subsection">
+        <div class="subscription-drawer__subsection-copy">
+          <h4>Server cost</h4>
+          <p>Choose the hosting mode first. Turn on server billing only when this subscription also includes a recurring standalone or cloud infrastructure charge.</p>
+        </div>
+
+        <div class="subscription-drawer__grid subscription-drawer__grid--triple">
+          <app-searchable-select
+            label="Hosting mode"
+            [options]="serverHostingModeOptions()"
+            [subscriptSizing]="'dynamic'"
+            formControlName="serverHostingMode"
+          />
+
+          <div class="subscription-drawer__toggles subscription-drawer__field">
+            <mat-slide-toggle formControlName="serverBillingEnabled">
+              Add server billing
+            </mat-slide-toggle>
+          </div>
+        </div>
+
+        @if (serverBillingEnabled()) {
+          <div class="subscription-drawer__grid subscription-drawer__grid--triple">
+            <mat-form-field appearance="outline">
+              <mat-label>Server cost amount</mat-label>
+              <input matInput type="number" min="0" step="0.01" formControlName="serverCostAmount" />
+            </mat-form-field>
+
+            <app-searchable-select
+              label="Server cost billing cycle"
+              [required]="true"
+              [options]="billingCycleOptions()"
+              [subscriptSizing]="'dynamic'"
+              formControlName="serverCostBillingCycle"
+            />
+
+            @if (showCustomServerCostMonths()) {
+              <mat-form-field appearance="outline">
+                <mat-label>Server cost cycle in months</mat-label>
+                <input matInput type="number" min="1" step="1" formControlName="serverCostBillingCycleInMonths" />
+              </mat-form-field>
+            }
+
+            <mat-form-field appearance="outline">
+              <mat-label>Next due date</mat-label>
+              <input matInput [matDatepicker]="serverCostDueDatePicker" formControlName="serverCostNextDueDate" readonly (click)="serverCostDueDatePicker.open()" />
+              <button mat-icon-button matSuffix type="button" (click)="serverCostDueDatePicker.open()" aria-label="Choose server cost next due date">
+                <span class="material-symbols-outlined">calendar_month</span>
+              </button>
+              <mat-datepicker #serverCostDueDatePicker />
+            </mat-form-field>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="subscription-drawer__section">
+      <div class="subscription-drawer__section-copy">
+        <p class="section-kicker">Access control</p>
+        <h3>Blocking and warnings</h3>
+        <p>Only recurring plans can drive soft warnings, final warnings, and application blocking.</p>
+      </div>
+
+      @if (isRecurringPlan()) {
+        <div class="subscription-drawer__grid subscription-drawer__grid--triple">
+          <div class="subscription-drawer__toggles subscription-drawer__field">
+            <mat-slide-toggle formControlName="blockApplication">
+              Block application when overdue
+            </mat-slide-toggle>
+          </div>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Soft warning days</mat-label>
+            <input matInput type="number" min="0" step="1" formControlName="softWarningDays" />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Final warning days</mat-label>
+            <input matInput type="number" min="0" step="1" formControlName="finalWarningDays" />
+            @if (form.controls.finalWarningDays.errors?.['invalidRange']) {
+              <mat-error>Final warning days cannot exceed soft warning days.</mat-error>
+            }
+          </mat-form-field>
+        </div>
+      } @else {
+        <div class="subscription-drawer__empty-state">
+          <strong>Blocking is not used for one-time plans.</strong>
+          <span>AMC and incident support affect support operations later, but should not block product access.</span>
+        </div>
+      }
+    </section>
+
+    <section class="subscription-drawer__section">
+      <div class="subscription-drawer__section-copy">
+        <p class="section-kicker">Lifecycle</p>
+        <h3>Trial and notes</h3>
+        <p>Keep the trial window optional and capture any operational remarks for the agreement.</p>
+      </div>
+
+      <div class="subscription-drawer__toggles">
+        <mat-slide-toggle formControlName="enableTrial">Start with trial</mat-slide-toggle>
+      </div>
+
+      <div class="subscription-drawer__grid subscription-drawer__grid--triple">
+        @if (trialEnabled()) {
+          <mat-form-field appearance="outline">
+            <mat-label>Trial start</mat-label>
+            <input matInput [matDatepicker]="trialStartPicker" formControlName="trialStart" readonly (click)="trialStartPicker.open()" />
+            <button mat-icon-button matSuffix type="button" (click)="trialStartPicker.open()" aria-label="Choose trial start date">
+              <span class="material-symbols-outlined">calendar_month</span>
+            </button>
+            <mat-datepicker #trialStartPicker />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Trial end</mat-label>
+            <input matInput [matDatepicker]="trialEndPicker" formControlName="trialEnd" readonly (click)="trialEndPicker.open()" />
+            <button mat-icon-button matSuffix type="button" (click)="trialEndPicker.open()" aria-label="Choose trial end date">
+              <span class="material-symbols-outlined">calendar_month</span>
+            </button>
+            <mat-datepicker #trialEndPicker />
+            @if (form.controls.trialEnd.errors?.['invalidRange']) {
+              <mat-error>Trial end must be on or after trial start.</mat-error>
+            }
+          </mat-form-field>
+        }
+
+        <mat-form-field appearance="outline" class="subscription-drawer__full">
+          <mat-label>Remarks</mat-label>
+          <textarea matInput rows="3" formControlName="remarks"></textarea>
+        </mat-form-field>
+      </div>
+    </section>
+  </form>
+</section>

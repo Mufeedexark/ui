@@ -1,0 +1,106 @@
+<section class="tenant-drawer">
+  <div class="tenant-drawer__header">
+    <div>
+      <p class="section-kicker">{{ mode() === 'create' ? 'New tenant' : 'Edit tenant' }}</p>
+      <h2>{{ mode() === 'create' ? 'Add tenant organization' : tenant()?.tenantName }}</h2>
+      <p>
+        Capture the organization details, primary contact, and country context needed for
+        subscription and billing operations.
+      </p>
+    </div>
+
+    <div class="tenant-drawer__header-actions">
+      <button mat-stroked-button type="button" (click)="cancel.emit()">Cancel</button>
+      <button mat-flat-button type="submit" form="tenant-form" [disabled]="submitting()">
+        {{ submitting() ? 'Saving...' : mode() === 'create' ? 'Create tenant' : 'Save changes' }}
+      </button>
+    </div>
+  </div>
+
+  <mat-divider />
+
+  <div class="tenant-drawer__body">
+    <form id="tenant-form" [formGroup]="form" (ngSubmit)="submit()" class="tenant-drawer__form">
+      <div class="tenant-drawer__grid">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Tenant name</mat-label>
+          <input matInput formControlName="tenantName" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Legal name</mat-label>
+          <input matInput formControlName="legalName" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Contact person</mat-label>
+          <input matInput formControlName="contactPerson" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Email</mat-label>
+          <input matInput formControlName="email" type="email" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Phone</mat-label>
+          <input matInput formControlName="phone" />
+        </mat-form-field>
+
+        <app-searchable-select
+          label="Country"
+          subscriptSizing="dynamic"
+          [required]="true"
+          [options]="countrySelectOptions()"
+          formControlName="countryId"
+        />
+
+        <app-searchable-select
+          label="Support engineer"
+          subscriptSizing="dynamic"
+          searchPlaceholder="Search support engineers"
+          [options]="assignmentUserOptions()"
+          formControlName="supportEngineerId"
+        />
+
+        <app-searchable-select
+          label="Sales account manager"
+          subscriptSizing="dynamic"
+          searchPlaceholder="Search account managers"
+          [options]="assignmentUserOptions()"
+          formControlName="salesAccountManagerId"
+        />
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="tenant-drawer__full">
+          <mat-label>Address line 1</mat-label>
+          <input matInput formControlName="addressLine1" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="tenant-drawer__full">
+          <mat-label>Address line 2</mat-label>
+          <input matInput formControlName="addressLine2" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>City</mat-label>
+          <input matInput formControlName="city" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>State / Province</mat-label>
+          <input matInput formControlName="stateOrProvince" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Postal code</mat-label>
+          <input matInput formControlName="postalCode" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="tenant-drawer__full">
+          <mat-label>Notes</mat-label>
+          <textarea matInput rows="3" formControlName="notes"></textarea>
+        </mat-form-field>
+      </div>
+    </form>
+  </div>
+</section>

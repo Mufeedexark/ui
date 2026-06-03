@@ -1,0 +1,110 @@
+<mat-card class="screen-preferences-panel">
+  <div class="screen-preferences-panel__header">
+    <div>
+      <p class="section-kicker">View personalization</p>
+      <h2>{{ title() }}</h2>
+      <p>{{ description() }}</p>
+    </div>
+
+    <button mat-stroked-button type="button" (click)="close.emit()">Close</button>
+  </div>
+
+  <div class="screen-preferences-panel__summary">
+    <article>
+      <strong>{{ visibleCount() }}</strong>
+      <span>Visible columns</span>
+    </article>
+    <article>
+      <strong>{{ exportCount() }}</strong>
+      <span>Export columns</span>
+    </article>
+    <article>
+      <strong>{{ editableColumns().length }}</strong>
+      <span>Total available</span>
+    </article>
+  </div>
+
+  <div class="screen-preferences-panel__settings">
+    <app-searchable-select
+      [formControl]="sortByControl"
+      label="Default sort"
+      searchPlaceholder="Search sort options"
+      [options]="sortByOptions()"
+    />
+
+    <app-searchable-select
+      [formControl]="pageSizeControl"
+      label="Page size"
+      searchPlaceholder="Search page sizes"
+      [options]="pageSizeOptions"
+    />
+  </div>
+
+  <div class="screen-preferences-panel__columns">
+    @for (column of editableColumns(); track trackByColumn($index, column); let index = $index) {
+      <article class="screen-preferences-panel__column">
+        <div class="screen-preferences-panel__column-main">
+          <div class="screen-preferences-panel__column-meta">
+            <strong>{{ column.label }}</strong>
+            <small>{{ column.columnKey }}</small>
+          </div>
+
+          <div class="screen-preferences-panel__column-badges">
+            <span class="screen-preferences-panel__badge">{{ column.dataType }}</span>
+            @if (!column.isExportable) {
+              <span class="screen-preferences-panel__badge screen-preferences-panel__badge--muted">Internal only</span>
+            }
+          </div>
+        </div>
+
+        <div class="screen-preferences-panel__column-controls">
+          <div class="screen-preferences-panel__move">
+            <button mat-stroked-button type="button" (click)="moveColumn(index, -1)" [disabled]="index === 0">
+              Up
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="moveColumn(index, 1)"
+              [disabled]="index === editableColumns().length - 1"
+            >
+              Down
+            </button>
+          </div>
+
+          <mat-checkbox [checked]="column.isVisible" (change)="updateVisibility(index, $event.checked)">
+            Show in grid
+          </mat-checkbox>
+
+          <mat-checkbox
+            [checked]="column.isExportEnabled"
+            [disabled]="!column.isExportable"
+            (change)="updateExportEnabled(index, $event.checked)"
+          >
+            Include in export
+          </mat-checkbox>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Width</mat-label>
+            <input
+              matInput
+              type="number"
+              min="90"
+              max="420"
+              [value]="column.width ?? ''"
+              (input)="updateWidth(index, $any($event.target).value)"
+            />
+          </mat-form-field>
+        </div>
+      </article>
+    }
+  </div>
+
+  <div class="screen-preferences-panel__actions">
+    <button mat-stroked-button type="button" (click)="restoreDefaults()">Reset to defaults</button>
+    <button mat-stroked-button type="button" (click)="restoreCurrent()">Undo edits</button>
+    <button mat-flat-button type="button" (click)="submit()" [disabled]="saving()">
+      {{ saving() ? 'Saving…' : 'Save personalization' }}
+    </button>
+  </div>
+</mat-card>

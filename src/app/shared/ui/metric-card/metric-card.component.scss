@@ -1,0 +1,44 @@
+.metric-card {
+  padding: 1.25rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  box-shadow: none;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.metric-card__label {
+  margin: 0 0 0.65rem;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.metric-card h3 {
+  margin: 0;
+  font-size: clamp(1.6rem, 1.25rem + 0.8vw, 2.3rem);
+  letter-spacing: -0.05em;
+}
+
+.metric-card__supporting {
+  margin: 0.7rem 0 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.metric-card--brand {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(224, 242, 254, 0.88));
+}
+
+.metric-card--info {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(224, 242, 254, 0.72));
+}
+
+.metric-card--warning {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(255, 237, 213, 0.78));
+}
+
+.metric-card--success {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(220, 252, 231, 0.78));
+}

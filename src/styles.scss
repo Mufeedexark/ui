@@ -1,0 +1,971 @@
+@import '@angular/material/prebuilt-themes/azure-blue.css';
+
+:root {
+  --font-family: 'Manrope', 'Segoe UI', sans-serif;
+  --surface-app: #f4f7fb;
+  --surface-card: rgba(255, 255, 255, 0.84);
+  --surface-elevated: #ffffff;
+  --surface-strong: #0f172a;
+  --surface-muted: #e8eef8;
+  --surface-accent: #e0f2fe;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-inverse: #f8fafc;
+  --brand-700: #0f766e;
+  --brand-600: #0d9488;
+  --brand-500: #14b8a6;
+  --brand-200: #99f6e4;
+  --info-500: #0284c7;
+  --warning-500: #d97706;
+  --danger-500: #dc2626;
+  --success-500: #16a34a;
+  --shadow-soft: 0 18px 50px rgba(15, 23, 42, 0.07);
+  --shadow-card: 0 20px 45px rgba(15, 23, 42, 0.08);
+  --radius-xl: 28px;
+  --radius-lg: 20px;
+  --radius-md: 16px;
+  --content-width: 1440px;
+  --drawer-field-height: 3rem;
+  --drawer-field-font-size: 0.94rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(circle at top left, rgba(20, 184, 166, 0.18), transparent 28%),
+    radial-gradient(circle at top right, rgba(56, 189, 248, 0.15), transparent 32%),
+    linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%);
+  color: var(--text-primary);
+  font-family: var(--font-family);
+}
+
+body {
+  min-height: 100dvh;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-surface {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(18px);
+}
+
+.section-kicker {
+  margin: 0 0 0.5rem;
+  color: var(--brand-700);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.app-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.app-loading-slot {
+  height: 4px;
+  opacity: 0;
+  overflow: hidden;
+  transition: opacity 140ms ease;
+}
+
+.app-loading-slot--active {
+  opacity: 1;
+}
+
+.material-symbols-outlined {
+  font-variation-settings:
+    'FILL' 0,
+    'wght' 500,
+    'GRAD' 0,
+    'opsz' 24;
+}
+
+.app-grid-sort-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  gap: 0.28rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+
+.app-grid-sort-button:disabled {
+  cursor: default;
+  color: inherit;
+}
+
+.app-grid-sort-button:not(:disabled):hover,
+.app-grid-sort-button--active {
+  color: var(--brand-700);
+}
+
+.app-grid-sort-button span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-grid-sort-button__icon {
+  flex: 0 0 auto;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.app-confirmation-dialog-panel .mat-mdc-dialog-surface {
+  border-radius: 1.25rem !important;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background:
+    radial-gradient(circle at top right, rgba(20, 184, 166, 0.08), transparent 35%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(248, 250, 252, 0.98));
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.2) !important;
+  overflow: hidden !important;
+}
+
+.app-confirmation-dialog-panel .mat-mdc-dialog-container .mdc-dialog__surface {
+  overflow: hidden !important;
+}
+
+.app-confirmation-dialog-panel .mat-mdc-dialog-container {
+  overflow: hidden !important;
+}
+
+.ticket-history-dialog-panel .mat-mdc-dialog-surface {
+  max-height: calc(100vh - 2rem) !important;
+}
+
+.app-searchable-select-panel .app-searchable-select__search-option {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 3.1rem;
+  background: #ffffff;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.app-searchable-select-panel .app-searchable-select__search-option input {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  border-radius: 0.65rem;
+  outline: none;
+  background: rgba(248, 250, 252, 0.98);
+  color: var(--text-primary);
+  font-size: 0.86rem;
+}
+
+.app-searchable-select-panel .app-searchable-select__search-option input:focus {
+  border-color: rgba(13, 148, 136, 0.5);
+  box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.12);
+}
+
+:where(
+  .subscription-drawer,
+  .tenant-drawer,
+  .plan-drawer,
+  .product-drawer,
+  .user-drawer,
+  .payment-drawer,
+  .role-drawer,
+  .subscription-config-drawer,
+  .ticket-drawer__panel,
+  .payment-drawer__panel
+) .mat-mdc-form-field {
+  width: 100%;
+  --mat-form-field-container-height: var(--drawer-field-height);
+  --mat-form-field-container-vertical-padding: 0.52rem;
+}
+
+:where(
+  .subscription-drawer,
+  .tenant-drawer,
+  .plan-drawer,
+  .product-drawer,
+  .user-drawer,
+  .payment-drawer,
+  .role-drawer,
+  .subscription-config-drawer,
+  .ticket-drawer__panel,
+  .payment-drawer__panel
+) .mat-mdc-text-field-wrapper {
+  min-height: var(--drawer-field-height);
+}
+
+:where(
+  .subscription-drawer,
+  .tenant-drawer,
+  .plan-drawer,
+  .product-drawer,
+  .user-drawer,
+  .payment-drawer,
+  .role-drawer,
+  .subscription-config-drawer,
+  .ticket-drawer__panel,
+  .payment-drawer__panel
+) .mat-mdc-form-field-infix {
+  min-height: var(--drawer-field-height);
+  padding-top: 0.66rem;
+  padding-bottom: 0.42rem;
+}
+
+:where(
+  .subscription-drawer,
+  .tenant-drawer,
+  .plan-drawer,
+  .product-drawer,
+  .user-drawer,
+  .payment-drawer,
+  .role-drawer,
+  .subscription-config-drawer,
+  .ticket-drawer__panel,
+  .payment-drawer__panel
+) .mdc-floating-label,
+:where(
+  .subscription-drawer,
+  .tenant-drawer,
+  .plan-drawer,
+  .product-drawer,
+  .user-drawer,
+  .payment-drawer,
+  .role-drawer,
+  .subscription-config-drawer,
+  .ticket-drawer__panel,
+  .payment-drawer__panel
+) .mat-mdc-input-element,
+:where(
+  .subscription-drawer,
+  .tenant-drawer,
+  .plan-drawer,
+  .product-drawer,
+  .user-drawer,
+  .payment-drawer,
+  .role-drawer,
+  .subscription-config-drawer,
+  .ticket-drawer__panel,
+  .payment-drawer__panel
+) .mat-mdc-select-value-text,
+:where(
+  .subscription-drawer,
+  .tenant-drawer,
+  .plan-drawer,
+  .product-drawer,
+  .user-drawer,
+  .payment-drawer,
+  .role-drawer,
+  .subscription-config-drawer,
+  .ticket-drawer__panel,
+  .payment-drawer__panel
+) .app-searchable-select__selected-text {
+  font-size: var(--drawer-field-font-size);
+}
+
+:where(
+  .subscription-drawer,
+  .tenant-drawer,
+  .plan-drawer,
+  .product-drawer,
+  .user-drawer,
+  .payment-drawer,
+  .role-drawer,
+  .subscription-config-drawer,
+  .ticket-drawer__panel,
+  .payment-drawer__panel
+) textarea.mat-mdc-input-element {
+  min-height: 4.25rem;
+  resize: vertical;
+}
+
+:where(
+  .subscription-workspace__drawer,
+  .tenant-workspace__drawer,
+  .plan-workspace__drawer,
+  .product-workspace__drawer,
+  .user-workspace__drawer,
+  .payment-workspace__drawer,
+  .role-workspace__drawer
+) .mat-drawer-inner-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+:where(
+  app-subscription-form-drawer,
+  app-tenant-form-drawer,
+  app-plan-form-drawer,
+  app-product-form-drawer,
+  app-register-admin-user-drawer,
+  app-payment-form-drawer,
+  app-role-editor-drawer,
+  app-subscription-configuration-drawer,
+  app-support-ticket-form-drawer,
+  app-support-ticket-payment-drawer
+) {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (min-width: 961px) {
+  :is(
+    .tenant-table,
+    .subscription-table,
+    .payment-table,
+    .plan-table,
+    .product-table,
+    .ticket-table,
+    .role-table,
+    .user-table,
+    .notifications-table,
+    .report-table
+  ) {
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 1rem;
+    background: rgba(255, 255, 255, 0.92);
+  }
+
+  :is(
+    .subscription-table__inner,
+    .payment-table__inner,
+    .plan-table__inner,
+    .product-table__inner,
+    .ticket-table__inner,
+    .role-table__inner,
+    .user-table__inner,
+    .notifications-table__inner,
+    .report-table__inner
+  ) {
+    gap: 0;
+    width: max-content;
+    min-width: 100%;
+  }
+
+  :is(
+    .subscription-table__row,
+    .payment-table__row,
+    .plan-table__row,
+    .product-table__row,
+    .ticket-table__row,
+    .role-table__row,
+    .user-table__row,
+    .notifications-table__row,
+    .report-table__row
+  ) {
+    gap: 0;
+    align-items: center;
+    min-width: max-content;
+  }
+
+  :is(
+    .subscription-table__header,
+    .payment-table__header,
+    .plan-table__header,
+    .product-table__header,
+    .ticket-table__header,
+    .role-table__header,
+    .user-table__header,
+    .notifications-table__header,
+    .report-table__header
+  ) {
+    padding: 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  :is(
+    .subscription-table__header-cell,
+    .payment-table__header-cell,
+    .plan-table__header-cell,
+    .product-table__header-cell,
+    .ticket-table__header-cell,
+    .role-table__header-cell,
+    .user-table__header-cell,
+    .notifications-table__header-cell,
+    .report-table__header-cell
+  ) {
+    min-width: 0;
+    padding: 0.8rem 0.85rem;
+  }
+
+  .subscription-table__header > span:last-child,
+  .plan-table__header > span:last-child,
+  .product-table__header > span:last-child,
+  .ticket-table__header > span:last-child,
+  .role-table__header > span:last-child,
+  .user-table__header > span:last-child,
+  .notifications-table__header > span:last-child {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    padding: 0.8rem 0.75rem;
+    white-space: nowrap;
+  }
+
+  :is(
+    .subscription-row,
+    .payment-row,
+    .plan-row,
+    .product-row,
+    .ticket-row,
+    .role-row,
+    .user-row,
+    .reminder-row,
+    .report-row
+  ) {
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+    border-radius: 0;
+    background: transparent;
+    transition: background-color 140ms ease;
+  }
+
+  :is(
+    .subscription-row,
+    .payment-row,
+    .plan-row,
+    .product-row,
+    .ticket-row,
+    .role-row,
+    .user-row,
+    .reminder-row,
+    .report-row
+  ):hover {
+    background: rgba(248, 250, 252, 0.92);
+  }
+
+  .subscription-table__inner > .subscription-row:last-child,
+  .payment-table__inner > .payment-row:last-child,
+  .plan-table__inner > .plan-row:last-child,
+  .product-table__inner > .product-row:last-child,
+  .ticket-table__inner > .ticket-row:last-child,
+  .role-table__inner > .role-row:last-child,
+  .user-table__inner > .user-row:last-child,
+  .notifications-table__inner > .reminder-row:last-child,
+  .report-table__inner > .report-row:last-child {
+    border-bottom: 0;
+  }
+
+  :is(
+    .subscription-cell,
+    .payment-cell,
+    .plan-cell,
+    .product-cell,
+    .ticket-cell,
+    .role-cell,
+    .user-cell,
+    .notification-cell,
+    .report-cell
+  ) {
+    gap: 0.16rem;
+    min-width: 0;
+    padding: 0.56rem 0.75rem;
+  }
+
+  .tenant-table .tenant-cell__value,
+  .subscription-table .subscription-cell strong,
+  .payment-table .payment-cell strong,
+  .plan-table .plan-cell strong,
+  .product-table .product-cell strong,
+  .ticket-table .ticket-cell strong,
+  .role-table .role-cell strong,
+  .user-table .user-cell strong,
+  .notifications-table .notification-cell strong,
+  .report-table .report-cell strong {
+    font-size: 11px;
+    font-weight: 70;
+    line-height: 1.25;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .subscription-table .subscription-cell small,
+  .payment-table .payment-cell small,
+  .plan-table .plan-cell small,
+  .product-table .product-cell small,
+  .ticket-table .ticket-cell small,
+  .role-table .role-cell small,
+  .user-table .user-cell small,
+  .notifications-table .notification-cell small,
+  .report-table .report-cell small {
+    font-size: 11px;
+    line-height: 1.25;
+    color: var(--text-secondary);
+  }
+
+  :is(
+    .tenant-table,
+    .subscription-table,
+    .payment-table,
+    .plan-table,
+    .product-table,
+    .ticket-table,
+    .role-table,
+    .user-table,
+    .notifications-table,
+    .report-table
+  ) .status-pill,
+  .plan-table .micro-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.2rem 0.52rem;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .subscription-row__actions,
+  .plan-row__actions,
+  .product-row__actions,
+  .ticket-row__actions,
+  .role-row__actions,
+  .reminder-row__actions {
+    justify-self: end;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.75rem;
+    white-space: nowrap;
+  }
+
+  .subscription-row__actions,
+  .plan-row__actions,
+  .product-row__actions,
+  .ticket-row__actions,
+  .role-row__actions {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  .user-table .user-row__actions {
+    gap: 0.45rem;
+    align-items: center;
+    justify-self: end;
+    min-width: max-content;
+    padding: 0.42rem 0.75rem;
+  }
+
+  .notifications-table .reminder-row__actions {
+    justify-content: flex-end;
+  }
+
+  :is(
+    .tenant-row__action-button,
+    .subscription-row__action-button,
+    .plan-row__action-button,
+    .product-row__action-button,
+    .ticket-row__action-button,
+    .role-row__action-button,
+    .role-row__action-indicator,
+    .user-row__action-button,
+    .tenant-row__readonly,
+    .plan-row__readonly,
+    .product-row__readonly
+  ) {
+    width: 1.75rem;
+    height: 1.75rem;
+    min-width: 1.75rem;
+    border-radius: 0.45rem;
+  }
+
+  :is(
+    .subscription-row__action-button,
+    .plan-row__action-button,
+    .product-row__action-button,
+    .ticket-row__action-button,
+    .role-row__action-button,
+    .role-row__action-indicator,
+    .user-row__action-button,
+    .tenant-row__action-button,
+    .tenant-row__readonly,
+    .plan-row__readonly,
+    .product-row__readonly
+  ) .material-symbols-outlined {
+    font-size: 0.92rem;
+  }
+}
+
+@media (min-width: 961px) {
+  :is(
+    .tenant-table,
+    .subscription-table,
+    .payment-table,
+    .plan-table,
+    .product-table,
+    .ticket-table,
+    .role-table,
+    .user-table,
+    .notifications-table,
+    .report-table
+  ) {
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    border-radius: 1rem !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+  }
+
+  :is(
+    .tenant-table__inner,
+    .subscription-table__inner,
+    .payment-table__inner,
+    .plan-table__inner,
+    .product-table__inner,
+    .ticket-table__inner,
+    .role-table__inner,
+    .user-table__inner,
+    .notifications-table__inner,
+    .report-table__inner
+  ) {
+    gap: 0 !important;
+    width: max-content !important;
+    min-width: 100% !important;
+  }
+
+  :is(
+    .tenant-table__row,
+    .subscription-table__row,
+    .payment-table__row,
+    .plan-table__row,
+    .product-table__row,
+    .ticket-table__row,
+    .role-table__row,
+    .user-table__row,
+    .notifications-table__row,
+    .report-table__row
+  ) {
+    gap: 0 !important;
+    align-items: center !important;
+    min-width: max-content !important;
+  }
+
+  :is(
+    .tenant-table__header,
+    .subscription-table__header,
+    .payment-table__header,
+    .plan-table__header,
+    .product-table__header,
+    .ticket-table__header,
+    .role-table__header,
+    .user-table__header,
+    .notifications-table__header,
+    .report-table__header
+  ) {
+    padding: 0 !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
+    color: var(--text-muted) !important;
+    font-size: 0.75rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+  }
+
+  :is(
+    .tenant-table__header-cell,
+    .subscription-table__header-cell,
+    .payment-table__header-cell,
+    .plan-table__header-cell,
+    .product-table__header-cell,
+    .ticket-table__header-cell,
+    .role-table__header-cell,
+    .user-table__header-cell,
+    .notifications-table__header-cell,
+    .report-table__header-cell
+  ) {
+    min-width: 0 !important;
+    padding: 0.8rem 0.85rem !important;
+  }
+
+  :is(
+    .tenant-table__actions-header,
+    .subscription-table__actions-header,
+    .plan-table__actions-header,
+    .product-table__actions-header,
+    .ticket-table__actions-header,
+    .role-table__actions-header,
+    .user-table__actions-header
+  ) {
+    display: flex !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    padding: 0.8rem 0.75rem !important;
+    white-space: nowrap !important;
+  }
+
+  :is(
+    .tenant-table__inner > .tenant-row,
+    .subscription-table__inner > .subscription-row,
+    .payment-table__inner > .payment-row,
+    .plan-table__inner > .plan-row,
+    .product-table__inner > .product-row,
+    .ticket-table__inner > .ticket-row,
+    .role-table__inner > .role-row,
+    .user-table__inner > .user-row,
+    .notifications-table__inner > .reminder-row,
+    .report-table__inner > .report-row
+  ) {
+    padding: 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    transition: background-color 140ms ease !important;
+  }
+
+  :is(
+    .tenant-table__inner > .tenant-row,
+    .subscription-table__inner > .subscription-row,
+    .payment-table__inner > .payment-row,
+    .plan-table__inner > .plan-row,
+    .product-table__inner > .product-row,
+    .ticket-table__inner > .ticket-row,
+    .role-table__inner > .role-row,
+    .user-table__inner > .user-row,
+    .notifications-table__inner > .reminder-row,
+    .report-table__inner > .report-row
+  ):hover {
+    background: rgba(248, 250, 252, 0.92) !important;
+  }
+
+  :is(
+    .tenant-table__inner > .tenant-row:last-child,
+    .subscription-table__inner > .subscription-row:last-child,
+    .payment-table__inner > .payment-row:last-child,
+    .plan-table__inner > .plan-row:last-child,
+    .product-table__inner > .product-row:last-child,
+    .ticket-table__inner > .ticket-row:last-child,
+    .role-table__inner > .role-row:last-child,
+    .user-table__inner > .user-row:last-child,
+    .notifications-table__inner > .reminder-row:last-child,
+    .report-table__inner > .report-row:last-child
+  ) {
+    border-bottom: 0 !important;
+  }
+
+  :is(
+    .tenant-cell,
+    .subscription-cell,
+    .payment-cell,
+    .plan-cell,
+    .product-cell,
+    .ticket-cell,
+    .role-cell,
+    .user-cell,
+    .notification-cell,
+    .report-cell
+  ) {
+    gap: 0.16rem !important;
+    min-width: 0 !important;
+    padding: 0.56rem 0.75rem !important;
+  }
+
+  :is(
+    .tenant-table .tenant-cell__value,
+    .subscription-table .subscription-cell > strong,
+    .payment-table .payment-cell > strong,
+    .plan-table .plan-cell > strong,
+    .product-table .product-cell > strong,
+    .ticket-table .ticket-cell > strong,
+    .role-table .role-cell > strong,
+    .user-table .user-cell > strong,
+    .notifications-table .notification-cell > strong,
+    .report-table .report-cell > strong
+  ) {
+    font-size: 11px !important;
+    font-weight: 70 !important;
+    line-height: 1.25 !important;
+    color: var(--text-primary) !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  :is(
+    .tenant-table .tenant-cell > small,
+    .subscription-table .subscription-cell > small,
+    .payment-table .payment-cell > small,
+    .plan-table .plan-cell > small,
+    .product-table .product-cell > small,
+    .ticket-table .ticket-cell > small,
+    .role-table .role-cell > small,
+    .user-table .user-cell > small,
+    .notifications-table .notification-cell > small,
+    .report-table .report-cell > small,
+    .subscription-table .subscription-cell > span:not(.status-pill),
+    .payment-table .payment-cell > span:not(.status-pill),
+    .plan-table .plan-cell > span:not(.status-pill):not(.micro-pill),
+    .product-table .product-cell > span:not(.status-pill),
+    .ticket-table .ticket-cell > span:not(.status-pill),
+    .role-table .role-cell > span:not(.status-pill),
+    .user-table .user-cell > span:not(.status-pill),
+    .notifications-table .notification-cell > span:not(.status-pill),
+    .report-table .report-cell > span:not(.status-pill)
+  ) {
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+    color: var(--text-secondary) !important;
+  }
+
+  :is(
+    .tenant-table,
+    .subscription-table,
+    .payment-table,
+    .plan-table,
+    .product-table,
+    .ticket-table,
+    .role-table,
+    .user-table,
+    .notifications-table,
+    .report-table
+  ) .status-pill,
+  .plan-table .micro-pill {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-self: start !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+    padding: 0.2rem 0.52rem !important;
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    font-weight: 700 !important;
+  }
+
+  :is(
+    .tenant-row__actions,
+    .subscription-row__actions,
+    .payment-row__actions,
+    .plan-row__actions,
+    .product-row__actions,
+    .ticket-row__actions,
+    .role-row__actions,
+    .user-row__actions,
+    .reminder-row__actions
+  ) {
+    justify-self: end !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    padding: 0.42rem 0.75rem !important;
+    white-space: nowrap !important;
+  }
+
+  :is(
+    .tenant-row__actions,
+    .subscription-row__actions,
+    .payment-row__actions,
+    .plan-row__actions,
+    .product-row__actions,
+    .ticket-row__actions,
+    .role-row__actions,
+    .reminder-row__actions
+  ) {
+    justify-content: flex-end !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .user-table .user-row__actions {
+    gap: 0.45rem !important;
+    align-items: center !important;
+    justify-self: end !important;
+    min-width: max-content !important;
+    padding: 0.42rem 0.75rem !important;
+  }
+
+  :is(
+    .tenant-row__action-button,
+    .subscription-row__action-button,
+    .plan-row__action-button,
+    .product-row__action-button,
+    .ticket-row__action-button,
+    .role-row__action-button,
+    .role-row__action-indicator,
+    .user-row__action-button,
+    .tenant-row__readonly,
+    .plan-row__readonly,
+    .product-row__readonly
+  ) {
+    width: 1.75rem !important;
+    height: 1.75rem !important;
+    min-width: 1.75rem !important;
+    border-radius: 0.45rem !important;
+  }
+
+  :is(
+    .tenant-row__action-button,
+    .subscription-row__action-button,
+    .plan-row__action-button,
+    .product-row__action-button,
+    .ticket-row__action-button,
+    .role-row__action-button,
+    .role-row__action-indicator,
+    .user-row__action-button,
+    .tenant-row__readonly,
+    .plan-row__readonly,
+    .product-row__readonly
+  ) .material-symbols-outlined {
+    font-size: 0.92rem !important;
+  }
+}

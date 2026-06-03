@@ -1,0 +1,74 @@
+<section class="user-drawer">
+  <div class="user-drawer__header">
+    <div>
+      <p class="section-kicker">Admin access</p>
+      <h2>Create an internal user</h2>
+      <p>Provision a new admin account with the right operational role for the subscription platform.</p>
+    </div>
+
+    <div class="user-drawer__header-actions">
+      <button mat-stroked-button type="button" (click)="cancel.emit()">Cancel</button>
+      <button mat-flat-button type="submit" form="admin-user-form" [disabled]="submitting()">
+        {{ submitting() ? 'Creating...' : 'Create admin user' }}
+      </button>
+    </div>
+  </div>
+
+  <mat-divider />
+
+  <form id="admin-user-form" [formGroup]="form" (ngSubmit)="submit()" class="user-drawer__form">
+    <div class="user-drawer__grid">
+      <mat-form-field appearance="outline">
+        <mat-label>First name</mat-label>
+        <input matInput formControlName="firstName" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Last name</mat-label>
+        <input matInput formControlName="lastName" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>User name</mat-label>
+        <input matInput formControlName="userName" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Email</mat-label>
+        <input matInput type="email" formControlName="email" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Password</mat-label>
+        <input matInput type="password" formControlName="password" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Confirm password</mat-label>
+        <input matInput type="password" formControlName="confirmPassword" />
+        @if (form.controls.confirmPassword.errors?.['mismatch']) {
+          <mat-error>Passwords must match.</mat-error>
+        }
+      </mat-form-field>
+
+      <app-searchable-select
+        class="user-drawer__full"
+        label="Role"
+        [required]="true"
+        [options]="roleSelectOptions()"
+        formControlName="roleId"
+      />
+    </div>
+
+    @if (form.controls.roleId.getRawValue(); as selectedRoleId) {
+      @for (role of roleOptions(); track role.id) {
+        @if (role.id === selectedRoleId) {
+          <div class="user-drawer__role-hint">
+            <strong>{{ role.name }}</strong>
+            <span>{{ role.description || 'Role permissions will define the actions available to this user.' }}</span>
+          </div>
+        }
+      }
+    }
+  </form>
+</section>

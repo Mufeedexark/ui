@@ -1,0 +1,9 @@
+<mat-card class="empty-state">
+  <span class="material-symbols-outlined empty-state__icon">target</span>
+  <h3>{{ title() }}</h3>
+  <p>{{ description() }}</p>
+
+  @if (actionLabel() && actionLink()) {
+    <a mat-stroked-button [routerLink]="actionLink()">{{ actionLabel() }}</a>
+  }
+</mat-card>

@@ -1,0 +1,132 @@
+.ticket-status-dialog {
+  display: grid;
+  gap: 1rem;
+  padding: 0.2rem;
+}
+
+.ticket-status-dialog header {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.ticket-status-dialog header > .material-symbols-outlined {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 1rem;
+  background: #e7f8f5;
+  color: #0f766e;
+}
+
+.ticket-status-dialog p,
+.ticket-status-dialog h2 {
+  margin: 0;
+}
+
+.ticket-status-dialog p {
+  color: #0f766e;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ticket-status-dialog h2 {
+  color: #111827;
+  font-size: 1.2rem;
+}
+
+.ticket-status-dialog__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  border: 1px solid #d7e2ea;
+  background: #f8fbfd;
+  padding: 0.75rem;
+  color: #334155;
+}
+
+.ticket-status-dialog__summary div {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ticket-status-dialog__summary small {
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.ticket-status-dialog__summary span {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border: 1px solid #c7d8e6;
+  background: #fff;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.ticket-status-dialog mat-form-field {
+  width: 100%;
+}
+
+.ticket-status-dialog textarea {
+  resize: vertical;
+}
+
+.ticket-status-dialog__message {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid rgba(199, 216, 230, 0.9);
+  border-radius: 1rem;
+  background: rgba(248, 251, 253, 0.92);
+  color: #334155;
+}
+
+.ticket-status-dialog__message strong,
+.ticket-status-dialog__message p {
+  margin: 0;
+}
+
+.ticket-status-dialog__message p {
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.ticket-status-dialog__message--warning {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border-color: rgba(251, 191, 36, 0.32);
+  background: rgba(255, 251, 235, 0.92);
+}
+
+.ticket-status-dialog__message--warning button {
+  justify-self: end;
+}
+
+.ticket-status-dialog footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+}
+
+@media (max-width: 640px) {
+  .ticket-status-dialog__summary {
+    grid-template-columns: 1fr;
+  }
+
+  .ticket-status-dialog__message--warning {
+    grid-template-columns: 1fr;
+  }
+
+  .ticket-status-dialog__message--warning button {
+    justify-self: flex-start;
+  }
+}

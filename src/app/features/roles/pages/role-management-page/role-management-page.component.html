@@ -1,0 +1,250 @@
+<section class="role-page">
+      <app-page-header
+        eyebrow="Authorization"
+        title="Roles and permissions"
+        description="Create reusable access bundles, fine-tune page and action permissions, and retire custom roles safely from the same compact grid model."
+      >
+        <div page-actions class="role-page__header-actions">
+          <button mat-stroked-button type="button" (click)="refreshRoles(true)">Refresh</button>
+          <button mat-stroked-button type="button" (click)="exportRoles()" [disabled]="!hasResults()">Export CSV</button>
+          @if (facade.canManageRoles()) {
+            <button mat-flat-button type="button" (click)="openCreateRoleDrawer()">Create role</button>
+          }
+        </div>
+      </app-page-header>
+
+      <div class="role-page__summary">
+        <mat-card class="role-summary">
+          <p class="section-kicker">Total roles</p>
+          <h2>{{ facade.roles().length }}</h2>
+          <p>System and custom roles currently available to the admin app.</p>
+        </mat-card>
+
+        <mat-card class="role-summary">
+          <p class="section-kicker">Custom roles</p>
+          <h2>{{ facade.customRoleCount() }}</h2>
+          <p>Business-defined roles you can edit, deactivate, or delete safely.</p>
+        </mat-card>
+
+        <mat-card class="role-summary">
+          <p class="section-kicker">Active roles</p>
+          <h2>{{ facade.activeRoleCount() }}</h2>
+          <p>Roles currently available for assignment during user creation and updates.</p>
+        </mat-card>
+
+        <mat-card class="role-summary">
+          <p class="section-kicker">Permission catalog</p>
+          <h2>{{ facade.totalPermissionCount() }}</h2>
+          <p>System-defined page and action permissions that can be bundled into roles.</p>
+        </mat-card>
+      </div>
+
+      <mat-card class="role-list-card">
+        <div class="role-list-card__header">
+          <div>
+            <p class="section-kicker">Role catalog</p>
+            <h2>Manage access bundles</h2>
+            <p>System roles are protected. Custom roles support create, update, activate or deactivate, and delete when unassigned.</p>
+          </div>
+        </div>
+
+        <div class="role-list-card__filters">
+          <mat-form-field appearance="outline">
+            <mat-label>Search roles</mat-label>
+            <input matInput [formControl]="searchControl" placeholder="Role name, description, public ID, or permission code" />
+          </mat-form-field>
+
+          <app-searchable-select
+            [formControl]="sortControl"
+            label="Sort by"
+            searchPlaceholder="Search sort options"
+            [options]="sortSelectOptions"
+          />
+
+          <app-searchable-select
+            [formControl]="pageSizeControl"
+            label="Page size"
+            searchPlaceholder="Search page sizes"
+            [options]="pageSizeOptions"
+          />
+
+          <div class="role-list-card__settings">
+            <button
+              mat-icon-button
+              type="button"
+              class="role-list-card__settings-button"
+              (click)="togglePreferenceDialog()"
+              matTooltip="Grid settings"
+              aria-label="Grid settings"
+            >
+              <span class="material-symbols-outlined">settings</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="app-loading-slot" [class.app-loading-slot--active]="facade.isLoading()" [attr.aria-hidden]="!facade.isLoading()">
+          @if (facade.isLoading()) {
+            <mat-progress-bar mode="indeterminate" />
+          }
+        </div>
+
+        @if (hasResults()) {
+          <div class="role-table">
+            <div class="role-table__inner">
+              <div
+                class="role-table__header role-table__row"
+                [style.--role-grid-template]="tableTemplateColumns()"
+                cdkDropList
+                cdkDropListOrientation="horizontal"
+                [cdkDropListData]="visibleColumns()"
+                (cdkDropListDropped)="reorderVisibleColumns($event)"
+              >
+                @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                  <div
+                    class="role-table__header-cell"
+                    cdkDrag
+                    cdkDragLockAxis="x"
+                    [class.role-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+                  >
+                    <button
+                      type="button"
+                      class="app-grid-sort-button role-table__header-label"
+                      [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                      [disabled]="!column.isSortable"
+                      (click)="sortByColumn(column, $event)"
+                      [attr.aria-label]="'Sort by ' + column.label"
+                    >
+                      <span>{{ column.label }}</span>
+                      @if (isSortedColumn(column)) {
+                        <span class="material-symbols-outlined app-grid-sort-button__icon">
+                          {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                        </span>
+                      }
+                    </button>
+                    <span class="role-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                    <button
+                      type="button"
+                      class="role-table__resize-handle"
+                      (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                      [attr.aria-label]="'Resize ' + column.label + ' column'"
+                    ></button>
+                  </div>
+                }
+                <span class="role-table__actions-header">Actions</span>
+              </div>
+
+              @for (role of visibleRoles(); track trackByRole($index, role)) {
+                <article class="role-table__row role-row" [style.--role-grid-template]="tableTemplateColumns()">
+                  @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                    <div class="role-cell" [style.min-width.px]="column.width ?? 120">
+                      <small class="role-cell__label">{{ column.label }}</small>
+                      @if (isStatusColumn(column.columnKey)) {
+                        <span
+                          class="status-pill"
+                          [class.status-pill--inactive]="column.columnKey === 'status' && !role.isActive"
+                          [class.status-pill--system]="column.columnKey === 'type' && role.isSystemRole"
+                        >
+                          {{ getColumnText(role, column.columnKey) }}
+                        </span>
+                      } @else {
+                        <strong>{{ getColumnText(role, column.columnKey) }}</strong>
+                      }
+                    </div>
+                  }
+
+                  <div class="role-row__actions">
+                    @if (role.isSystemRole) {
+                      <span
+                        class="role-row__action-indicator"
+                        matTooltip="System role is protected"
+                        aria-label="System role is protected"
+                      >
+                        <span class="material-symbols-outlined">visibility</span>
+                      </span>
+                    } @else {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="role-row__action-button"
+                        [disabled]="!facade.canManageRoles()"
+                        (click)="openEditRoleDrawer(role)"
+                        matTooltip="Edit role"
+                        aria-label="Edit role"
+                      >
+                        <span class="material-symbols-outlined">edit</span>
+                      </button>
+                    }
+
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="role-row__action-button"
+                      [disabled]="!facade.canManageRoles() || role.isSystemRole || facade.roleStatusSavingId() === role.id"
+                      (click)="toggleRoleStatus(role)"
+                      [matTooltip]="role.isActive ? 'Deactivate role' : 'Activate role'"
+                      [attr.aria-label]="role.isActive ? 'Deactivate role' : 'Activate role'"
+                    >
+                      <span class="material-symbols-outlined">
+                        {{ role.isActive ? 'toggle_off' : 'toggle_on' }}
+                      </span>
+                    </button>
+
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="role-row__action-button role-row__action-button--danger"
+                      [disabled]="!facade.canManageRoles() || !facade.canDeleteRole(role) || facade.deletingRoleId() === role.id"
+                      (click)="deleteRole(role)"
+                      matTooltip="Delete role"
+                      aria-label="Delete role"
+                    >
+                      <span class="material-symbols-outlined">delete</span>
+                    </button>
+                  </div>
+                </article>
+              }
+            </div>
+          </div>
+
+          <div class="role-list-card__footer">
+            <span>{{ pageRangeLabel() }}</span>
+            <div class="role-list-card__pager">
+              <button mat-stroked-button type="button" (click)="pageNumber.set(pageNumber() - 1)" [disabled]="pageNumber() <= 1">Previous</button>
+              <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
+              <button mat-flat-button type="button" (click)="pageNumber.set(pageNumber() + 1)" [disabled]="pageNumber() >= totalPages()">Next</button>
+            </div>
+          </div>
+        } @else {
+          <div class="role-list-card__empty">
+            <h3>No roles available</h3>
+            <p>Create the first custom role to separate page access from action-level permissions.</p>
+          </div>
+        }
+      </mat-card>
+    </section>
+
+    @if (isPreferenceDialogOpen()) {
+      <div class="role-list-card__settings-modal" (click)="closePreferenceDialog()">
+        <div class="role-list-card__settings-modal-surface" (click)="$event.stopPropagation()">
+          <app-screen-grid-preferences-dialog
+            [opened]="isPreferenceDialogOpen()"
+            [preference]="screenPreference()"
+            [defaultPreference]="defaultScreenPreference"
+            [sortOptions]="sortOptions"
+            [saving]="isPreferenceSaving()"
+            (save)="savePreferences($event)"
+            (cancel)="closePreferenceDialog()"
+          />
+        </div>
+      </div>
+    }
+@if (facade.isRoleDrawerOpen()) {
+  <app-role-editor-drawer
+    [opened]="facade.isRoleDrawerOpen()"
+    [submitting]="facade.isSavingRole()"
+    [role]="facade.editingRole()"
+    [permissions]="facade.permissions()"
+    (save)="saveRole($event)"
+    (cancel)="closeDrawer()"
+  />
+}

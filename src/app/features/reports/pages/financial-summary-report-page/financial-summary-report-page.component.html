@@ -1,0 +1,124 @@
+<section class="report-page">
+  <app-page-header
+    eyebrow="Finance report"
+    title="Financial Summary"
+    description="Review collection volume, outstanding exposure, and payment mix across a selected reporting window."
+  >
+    <div page-actions class="report-page__actions">
+      <a mat-stroked-button routerLink="/reports">Back to reports</a>
+      <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+      @if (canExport) {
+        <button mat-stroked-button type="button" (click)="exportRows()" [disabled]="!report()">Export CSV</button>
+      }
+    </div>
+  </app-page-header>
+
+  <mat-card class="report-panel">
+    <div class="report-panel__filters report-panel__filters--financial">
+      <mat-form-field appearance="outline">
+        <mat-label>From date</mat-label>
+        <input matInput type="date" [formControl]="fromDateControl" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>To date</mat-label>
+        <input matInput type="date" [formControl]="toDateControl" />
+      </mat-form-field>
+
+      <app-searchable-select
+        [formControl]="countryIdControl"
+        label="Country"
+        searchPlaceholder="Search countries"
+        [options]="countrySelectOptions()"
+      />
+
+      <app-searchable-select
+        [formControl]="currencyCodeControl"
+        label="Currency"
+        searchPlaceholder="Search currencies"
+        [options]="currencySelectOptions()"
+      />
+
+      <div class="report-panel__inline-actions">
+        <button mat-flat-button type="button" (click)="applyFilters()">Apply range</button>
+      </div>
+    </div>
+
+    <div class="app-loading-slot" [class.app-loading-slot--active]="isLoading()" [attr.aria-hidden]="!isLoading()">
+      @if (isLoading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="report-panel__error">{{ errorMessage() }}</div>
+    }
+  </mat-card>
+
+  @if (report(); as currentReport) {
+    <div class="report-page__summary">
+      @for (card of summaryCards(); track card.label) {
+        <app-metric-card
+          [label]="card.label"
+          [value]="card.value"
+          [supportingText]="card.supportingText"
+          [accent]="card.accent"
+        />
+      }
+    </div>
+
+    <div class="report-page__insights">
+      <mat-card class="report-panel">
+        <p class="section-kicker">Payment mode breakdown</p>
+        <h2>How collections were recorded</h2>
+
+        @if (currentReport.paymentModeBreakdown.length) {
+          <div class="breakdown-list">
+            @for (item of currentReport.paymentModeBreakdown; track item.label) {
+              <article class="breakdown-list__item">
+                <div>
+                  <strong>{{ item.label }}</strong>
+                  <small>{{ item.count }} payment(s)</small>
+                </div>
+                <span>{{ formatCurrencySummary(item.amountsByCurrency) }}</span>
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="report-panel__empty">No payments were recorded in the selected period.</p>
+        }
+      </mat-card>
+
+      <mat-card class="report-panel">
+        <p class="section-kicker">Payment status breakdown</p>
+        <h2>Operational quality of recorded collections</h2>
+
+        @if (currentReport.paymentStatusBreakdown.length) {
+          <div class="breakdown-list">
+            @for (item of currentReport.paymentStatusBreakdown; track item.label) {
+              <article class="breakdown-list__item">
+                <div>
+                  <strong>{{ item.label }}</strong>
+                  <small>{{ item.count }} payment(s)</small>
+                </div>
+                <span>{{ formatCurrencySummary(item.amountsByCurrency) }}</span>
+              </article>
+            }
+          </div>
+        } @else {
+          <p class="report-panel__empty">No payment status distribution is available for the selected period.</p>
+        }
+      </mat-card>
+    </div>
+
+    <mat-card class="report-panel report-panel--note">
+      <p class="section-kicker">Reporting notes</p>
+      <h2>Selected window: {{ rangeLabel() }}</h2>
+      <ul class="report-panel__notes">
+        <li>The summary focuses on payment activity recorded within the selected date range.</li>
+        <li>Outstanding receivables reflect the current due exposure across active subscriptions, not only the selected period.</li>
+        <li>Money values are grouped by currency so mixed-currency totals are not merged into one misleading number.</li>
+      </ul>
+    </mat-card>
+  }
+</section>

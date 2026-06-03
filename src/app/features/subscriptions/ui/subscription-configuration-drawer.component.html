@@ -1,0 +1,120 @@
+<section class="subscription-config-drawer">
+  <div class="subscription-config-drawer__header">
+    <div>
+      <p class="section-kicker">Subscription configuration</p>
+      <h2>Manage downstream settings</h2>
+      @if (subscription(); as currentSubscription) {
+        <p>
+          {{ currentSubscription.tenantName }} / {{ currentSubscription.productName }} / {{ currentSubscription.planName }}
+          / {{ currentSubscription.instanceKey }}
+        </p>
+      }
+    </div>
+
+    <div class="subscription-config-drawer__header-actions">
+      <button mat-stroked-button type="button" (click)="cancel.emit()">Cancel</button>
+      @if (canEdit()) {
+        <button mat-flat-button type="submit" form="subscription-config-form" [disabled]="submitting() || loading()">
+          {{ submitting() ? 'Saving...' : 'Save configuration' }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <mat-divider />
+
+  @if (loading()) {
+    <div class="subscription-config-drawer__loading">Loading configuration...</div>
+  } @else {
+    <form id="subscription-config-form" [formGroup]="form" (ngSubmit)="submit()" class="subscription-config-drawer__form">
+      <mat-tab-group>
+        <mat-tab label="Integration">
+          <div class="subscription-config-drawer__tab">
+            <div class="subscription-config-drawer__notice subscription-config-drawer__full">
+              API base URL and metadata are exposed by the public configuration API. Support access values stay internal.
+            </div>
+
+            <mat-form-field appearance="outline" class="subscription-config-drawer__full">
+              <mat-label>API base URL</mat-label>
+              <input
+                matInput
+                formControlName="apiBaseUrl"
+                placeholder="https://api.client-domain.com"
+                [readonly]="!canEdit()"
+              />
+            </mat-form-field>
+
+            <div class="subscription-config-drawer__full subscription-config-drawer__metadata-header">
+              <div>
+                <h3>Other details</h3>
+                <p>Add any client-specific label and value pairs that external product APIs may need.</p>
+              </div>
+
+              @if (canEdit()) {
+                <button mat-stroked-button type="button" (click)="addMetadataRow()">Add detail</button>
+              }
+            </div>
+
+            @if (hasMetadataRows) {
+              <div formArrayName="metadata" class="subscription-config-drawer__metadata-list subscription-config-drawer__full">
+                @for (row of metadataRows; track $index) {
+                  <div class="subscription-config-drawer__metadata-row" [formGroupName]="$index">
+                    <mat-form-field appearance="outline">
+                      <mat-label>Label</mat-label>
+                      <input matInput formControlName="label" placeholder="Support portal" [readonly]="!canEdit()" />
+                    </mat-form-field>
+
+                    <mat-form-field appearance="outline">
+                      <mat-label>Value</mat-label>
+                      <input
+                        matInput
+                        formControlName="value"
+                        placeholder="https://support.client-domain.com"
+                        [readonly]="!canEdit()"
+                      />
+                    </mat-form-field>
+
+                    @if (canEdit()) {
+                      <button mat-stroked-button type="button" (click)="removeMetadataRow($index)">Remove</button>
+                    }
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="subscription-config-drawer__empty subscription-config-drawer__full">
+                <strong>No additional details yet.</strong>
+                <span>Add label and value pairs for client-specific configuration.</span>
+              </div>
+            }
+          </div>
+        </mat-tab>
+
+        <mat-tab label="Support Access">
+          <div class="subscription-config-drawer__tab">
+            <div class="subscription-config-drawer__notice">
+              Support access values stay internal and are not exposed by the public configuration API.
+            </div>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Support user name</mat-label>
+              <input matInput formControlName="supportUserName" [readonly]="!canEdit()" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Support password</mat-label>
+              <input
+                matInput
+                [type]="showSupportPassword() ? 'text' : 'password'"
+                formControlName="supportPassword"
+                [readonly]="!canEdit()"
+              />
+              <button mat-button matSuffix type="button" (click)="toggleSupportPasswordVisibility()">
+                {{ showSupportPassword() ? 'Hide' : 'Show' }}
+              </button>
+            </mat-form-field>
+          </div>
+        </mat-tab>
+      </mat-tab-group>
+    </form>
+  }
+</section>

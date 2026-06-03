@@ -1,0 +1,91 @@
+@if (opened()) {
+  <section class="screen-preferences-popover" role="dialog" aria-label="Grid settings">
+    <div class="screen-preferences-popover__controls">
+      <app-searchable-select
+        [formControl]="sortByControl"
+        label="Default sort"
+        searchPlaceholder="Search sort options"
+        [options]="sortByOptions()"
+      />
+
+      <app-searchable-select
+        [formControl]="pageSizeControl"
+        label="Page size"
+        searchPlaceholder="Search page sizes"
+        [options]="pageSizeOptions"
+      />
+    </div>
+
+    <div class="screen-preferences-popover__summary">
+      <span><strong>{{ visibleCount() }}</strong> visible</span>
+      <span><strong>{{ exportCount() }}</strong> export</span>
+    </div>
+
+    <div class="screen-preferences-popover__header">
+      <span class="screen-preferences-popover__header-title">Column</span>
+
+      <div class="screen-preferences-popover__header-toggles">
+        <label class="screen-preferences-popover__header-toggle" aria-label="Select all grid columns">
+          <input
+            type="checkbox"
+            [checked]="allVisibleSelected()"
+            [indeterminate]="visibleSelectionPartial()"
+            (change)="toggleAllVisible($any($event.target).checked)"
+          />
+          <span>Grid</span>
+        </label>
+
+        <label class="screen-preferences-popover__header-toggle" aria-label="Select all export columns">
+          <input
+            type="checkbox"
+            [checked]="allExportSelected()"
+            [indeterminate]="exportSelectionPartial()"
+            (change)="toggleAllExport($any($event.target).checked)"
+          />
+          <span>Export</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="screen-preferences-popover__list">
+      @for (column of editableColumns(); track trackByColumn($index, column); let index = $index) {
+        <div class="screen-preferences-popover__item">
+          <strong class="screen-preferences-popover__label">{{ getColumnLabel(column) }}</strong>
+
+          <div class="screen-preferences-popover__toggles">
+            <label [attr.aria-label]="'Show ' + getColumnLabel(column) + ' in grid'">
+              <input
+                type="checkbox"
+                [checked]="column.isVisible"
+                (change)="updateVisibility(index, $any($event.target).checked)"
+              />
+              <span>Grid</span>
+            </label>
+
+            <label
+              [class.screen-preferences-popover__toggle--disabled]="!column.isExportable"
+              [matTooltip]="column.isExportable ? 'Include in export' : 'This column is not exportable'"
+              [attr.aria-label]="'Include ' + getColumnLabel(column) + ' in export'"
+            >
+              <input
+                type="checkbox"
+                [checked]="column.isExportEnabled"
+                [disabled]="!column.isExportable"
+                (change)="updateExportEnabled(index, $any($event.target).checked)"
+              />
+              <span>Export</span>
+            </label>
+          </div>
+        </div>
+      }
+    </div>
+
+    <footer class="screen-preferences-popover__actions">
+      <button mat-stroked-button type="button" (click)="restoreDefaults()">Defaults</button>
+      <button mat-stroked-button type="button" (click)="restoreCurrent()">Undo</button>
+      <button mat-flat-button type="button" (click)="submit()" [disabled]="saving()">
+        {{ saving() ? 'Saving...' : 'Save' }}
+      </button>
+    </footer>
+  </section>
+}

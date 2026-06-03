@@ -1,0 +1,485 @@
+<section class="dashboard">
+  <app-page-header
+    eyebrow="Operations overview"
+    title="Dashboard"
+    description="Monitor payment risk, expiry pressure, collections, and tenant coverage from one live control surface."
+  >
+    <div page-actions class="dashboard__actions">
+      <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+      @for (action of quickActions(); track action.route) {
+        <a mat-flat-button [routerLink]="action.route">{{ action.label }}</a>
+      }
+      <button
+        mat-icon-button
+        class="dashboard__filter-button"
+        type="button"
+        aria-label="Customize dashboard cards"
+        title="Customize dashboard cards"
+        (click)="openDashboardLayoutDialog(dashboardLayoutDialog)"
+      >
+        <span class="material-symbols-outlined">dashboard_customize</span>
+      </button>
+      <button
+        mat-icon-button
+        class="dashboard__filter-button"
+        [class.dashboard__filter-button--active]="activeFilterCount()"
+        type="button"
+        aria-label="Filter dashboard"
+        title="Filter dashboard"
+        (click)="openFiltersDialog(dashboardFiltersDialog)"
+      >
+        <span class="material-symbols-outlined">filter_alt</span>
+      </button>
+    </div>
+  </app-page-header>
+
+  <ng-template #dashboardFiltersDialog>
+    <section class="dashboard-filter-dialog">
+      <header class="dashboard-filter-dialog__header">
+        <span class="material-symbols-outlined dashboard-filter-dialog__icon">travel_explore</span>
+        <div>
+          <p class="section-kicker">Dashboard scope</p>
+          <h2>Focus dashboard insights</h2>
+          <p>Choose a country or currency when you want the dashboard to concentrate on one commercial view.</p>
+        </div>
+      </header>
+
+      <div class="dashboard-filter-dialog__fields">
+        <app-searchable-select
+          [formControl]="countryIdControl"
+          label="Country"
+          searchPlaceholder="Search countries"
+          [options]="countrySelectOptions()"
+        />
+
+        <app-searchable-select
+          [formControl]="currencyCodeControl"
+          label="Currency"
+          searchPlaceholder="Search currencies"
+          [options]="currencySelectOptions()"
+        />
+      </div>
+
+      @if (selectedCountry() || selectedCurrencyCode()) {
+        <div class="dashboard-filter-dialog__chips">
+          @if (selectedCountry(); as country) {
+            <span class="app-chip">Country: {{ country.name }}</span>
+          }
+          @if (selectedCurrencyCode()) {
+            <span class="app-chip">Currency: {{ selectedCurrencyCode() }}</span>
+          }
+        </div>
+      }
+
+      <footer class="dashboard-filter-dialog__footer">
+        <button mat-stroked-button type="button" (click)="clearFilters()">Clear</button>
+        <button mat-flat-button type="button" (click)="applyFilters()">Apply filters</button>
+      </footer>
+    </section>
+  </ng-template>
+
+  <ng-template #dashboardLayoutDialog>
+    <section class="dashboard-layout-dialog">
+      <header class="dashboard-layout-dialog__header">
+        <span class="material-symbols-outlined dashboard-layout-dialog__icon">dashboard_customize</span>
+        <div>
+          <p class="section-kicker">Dashboard layout</p>
+          <h2>Configure dashboard</h2>
+          <p>Choose which sections and KPI cards should be visible, then drag them into the order you prefer.</p>
+        </div>
+      </header>
+
+      <div class="dashboard-layout-dialog__body">
+        <section class="dashboard-layout-dialog__group">
+          <div class="dashboard-layout-dialog__group-header">
+            <h3>Sections</h3>
+            <p>Show, hide, and order dashboard blocks like currency classification and action required.</p>
+          </div>
+
+          <div
+            class="dashboard-layout-dialog__list"
+            cdkDropList
+            [cdkDropListData]="dashboardSectionOptions()"
+            (cdkDropListDropped)="reorderDashboardSection($event)"
+          >
+            @for (section of dashboardSectionOptions(); track section.key) {
+              <article class="dashboard-layout-dialog__item" cdkDrag>
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="dashboard-layout-dialog__drag"
+                  cdkDragHandle
+                  [attr.aria-label]="'Drag ' + section.label"
+                >
+                  <span class="material-symbols-outlined">drag_indicator</span>
+                </button>
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="section.isVisible"
+                    [disabled]="section.isVisible && visibleDashboardSectionCount() <= 1"
+                    (change)="toggleDashboardSection(section.key, $any($event.target).checked)"
+                  />
+                  <span>
+                    <strong>{{ section.label }}</strong>
+                    <small>{{ section.supportingText }}</small>
+                  </span>
+                </label>
+              </article>
+            }
+          </div>
+        </section>
+
+        <section class="dashboard-layout-dialog__group">
+          <div class="dashboard-layout-dialog__group-header">
+            <h3>Headline cards</h3>
+            <p>Control the KPI cards inside the headline metrics section.</p>
+          </div>
+
+          <div
+            class="dashboard-layout-dialog__list"
+            cdkDropList
+            [cdkDropListData]="dashboardMetricOptions()"
+            (cdkDropListDropped)="reorderDashboardMetric($event)"
+          >
+            @for (metric of dashboardMetricOptions(); track metric.key) {
+              <article class="dashboard-layout-dialog__item" cdkDrag>
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="dashboard-layout-dialog__drag"
+                  cdkDragHandle
+                  [attr.aria-label]="'Drag ' + metric.label"
+                >
+                  <span class="material-symbols-outlined">drag_indicator</span>
+                </button>
+                <label>
+                  <input
+                    type="checkbox"
+                    [checked]="metric.isVisible"
+                    [disabled]="metric.isVisible && visibleDashboardMetricCount() <= 1"
+                    (change)="toggleDashboardMetric(metric.key, $any($event.target).checked)"
+                  />
+                  <span>
+                    <strong>{{ metric.label }}</strong>
+                    <small>{{ metric.supportingText }}</small>
+                  </span>
+                </label>
+              </article>
+            }
+          </div>
+        </section>
+      </div>
+
+      <footer class="dashboard-layout-dialog__footer">
+        <button mat-stroked-button type="button" (click)="resetDashboardLayout()">Reset</button>
+        <button mat-flat-button type="button" (click)="closeDashboardDialogs()">Done</button>
+      </footer>
+    </section>
+  </ng-template>
+
+  <div class="app-loading-slot" [class.app-loading-slot--active]="isLoading()" [attr.aria-hidden]="!isLoading()">
+    @if (isLoading()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+  </div>
+
+  @if (errorMessage()) {
+    <mat-card class="panel panel--error">
+      <strong>Dashboard unavailable</strong>
+      <p>{{ errorMessage() }}</p>
+    </mat-card>
+  }
+
+  @if (dashboardSections().length) {
+    <div
+      class="dashboard__section-grid"
+      cdkDropList
+      cdkDropListOrientation="mixed"
+      [cdkDropListData]="dashboardSections()"
+      (cdkDropListDropped)="reorderDashboardSection($event)"
+    >
+      @for (section of dashboardSections(); track section.key) {
+        <section class="dashboard-section" [class.dashboard-section--wide]="section.span === 'wide'" cdkDrag>
+          <button
+            mat-icon-button
+            class="dashboard-section__handle"
+            type="button"
+            cdkDragHandle
+            [attr.aria-label]="'Move ' + section.label"
+            [title]="'Move ' + section.label"
+          >
+            <span class="material-symbols-outlined">drag_indicator</span>
+          </button>
+
+          @switch (section.key) {
+            @case ('metric-cards') {
+              <div
+                class="dashboard__metrics"
+                cdkDropList
+                cdkDropListOrientation="mixed"
+                [cdkDropListData]="metrics()"
+                (cdkDropListDropped)="reorderDashboardMetric($event)"
+              >
+                @for (metric of metrics(); track metric.key) {
+                  <article class="dashboard-metric" cdkDrag>
+                    <button
+                      mat-icon-button
+                      class="dashboard-metric__handle"
+                      type="button"
+                      cdkDragHandle
+                      [attr.aria-label]="'Move ' + metric.label"
+                      [title]="'Move ' + metric.label"
+                    >
+                      <span class="material-symbols-outlined">drag_indicator</span>
+                    </button>
+
+                    @if (metric.route) {
+                      <a class="dashboard__metric-link" [routerLink]="metric.route" [queryParams]="metric.queryParams ?? null">
+                        <app-metric-card
+                          [label]="metric.label"
+                          [value]="metric.value"
+                          [supportingText]="metric.supportingText"
+                          [accent]="metric.accent"
+                        />
+                      </a>
+                    } @else {
+                      <app-metric-card
+                        [label]="metric.label"
+                        [value]="metric.value"
+                        [supportingText]="metric.supportingText"
+                        [accent]="metric.accent"
+                      />
+                    }
+                  </article>
+                }
+              </div>
+            }
+
+            @case ('currency-breakdown') {
+              <mat-card class="panel currency-breakdown-panel">
+                <div class="currency-breakdown-panel__header">
+                  <div>
+                    <p class="section-kicker">Currency classification</p>
+                    <h2>Finance amounts by currency</h2>
+                    <p>Headline cards stay clean with totals, while this table keeps mixed-currency values easy to scan.</p>
+                  </div>
+                </div>
+
+                <div
+                  class="currency-table"
+                  [class.currency-table--two-column]="canViewCollectionBreakdown() !== canViewOutstandingBreakdown()"
+                >
+                  <div class="currency-table__row currency-table__row--head">
+                    <span>Currency</span>
+                    @if (canViewCollectionBreakdown()) {
+                      <span>Confirmed collections</span>
+                    }
+                    @if (canViewOutstandingBreakdown()) {
+                      <span>Outstanding receivables</span>
+                    }
+                  </div>
+
+                  @for (row of currencyBreakdownRows(); track row.currencyCode) {
+                    <div class="currency-table__row">
+                      <strong>{{ row.currencyCode }}</strong>
+                      @if (canViewCollectionBreakdown()) {
+                        <span>{{ formatAmount(row.confirmedAmount) }}</span>
+                      }
+                      @if (canViewOutstandingBreakdown()) {
+                        <span>{{ formatAmount(row.outstandingAmount) }}</span>
+                      }
+                    </div>
+                  }
+                </div>
+              </mat-card>
+            }
+
+            @case ('action-required') {
+              <mat-card class="panel">
+                <p class="section-kicker">Action required</p>
+                <h2>What needs attention now</h2>
+
+                <div class="attention-grid">
+                  @for (item of attentionItems(); track item.title) {
+                    @if (item.route) {
+                      <a
+                        class="attention-card"
+                        [class.attention-card--danger]="item.tone === 'danger'"
+                        [class.attention-card--warning]="item.tone === 'warning'"
+                        [routerLink]="item.route"
+                        [queryParams]="item.queryParams"
+                      >
+                        <span class="attention-card__value">{{ item.value }}</span>
+                        <strong>{{ item.title }}</strong>
+                        <p>{{ item.description }}</p>
+                      </a>
+                    } @else {
+                      <article
+                        class="attention-card"
+                        [class.attention-card--danger]="item.tone === 'danger'"
+                        [class.attention-card--warning]="item.tone === 'warning'"
+                      >
+                        <span class="attention-card__value">{{ item.value }}</span>
+                        <strong>{{ item.title }}</strong>
+                        <p>{{ item.description }}</p>
+                      </article>
+                    }
+                  }
+                </div>
+              </mat-card>
+            }
+
+            @case ('current-operator') {
+              <mat-card class="panel">
+                <p class="section-kicker">Current operator</p>
+                <h2>Signed in as {{ sessionService.displayName() }}</h2>
+                <p>
+                  Your current role is <strong>{{ sessionService.user()?.role || 'Admin' }}</strong>. The
+                  workspace now aligns menu visibility and route access with backend authorization rules.
+                </p>
+                <div class="panel__chips">
+                  <span class="app-chip">{{ sessionService.user()?.email }}</span>
+                  <span class="app-chip">API: {{ appConfig.apiBaseUrl }}</span>
+                </div>
+              </mat-card>
+            }
+
+            @case ('operational-posture') {
+              <mat-card class="panel">
+                <p class="section-kicker">Operational posture</p>
+                <h2>What the platform looks like right now</h2>
+                <ul class="panel__list">
+                  @for (item of operationalHighlights(); track item) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              </mat-card>
+            }
+
+            @case ('finance-snapshot') {
+              <mat-card class="panel">
+                <p class="section-kicker">Finance snapshot</p>
+                <h2>Collections and receivables</h2>
+
+                <div class="stats-list">
+                  @for (item of financeHighlights(); track item.label) {
+                    <article class="stats-list__item">
+                      <div>
+                        <strong>{{ item.label }}</strong>
+                        <small>{{ item.hint }}</small>
+                      </div>
+                      <span>{{ item.value }}</span>
+                    </article>
+                  }
+                </div>
+              </mat-card>
+            }
+
+            @case ('recent-payments') {
+              <mat-card class="panel">
+                <p class="section-kicker">Recent collections</p>
+                <h2>Latest payment activity</h2>
+
+                @if (recentPayments().length) {
+                  <div class="recent-payments">
+                    @for (payment of recentPayments(); track payment.paymentId) {
+                      <article class="recent-payments__item">
+                        <div>
+                          <strong>{{ payment.tenantName }}</strong>
+                          <small>
+                            {{ getPaymentPurposeLabel(payment.paymentPurpose) }}
+                            | {{ payment.referenceNumber || 'No reference' }}
+                            | {{ payment.collectedBy }}
+                          </small>
+                        </div>
+                        <div class="recent-payments__amount">
+                          <strong>{{ payment.amount | currency: payment.currency : 'symbol' : '1.2-2' }}</strong>
+                          <small>{{ payment.paymentDateUtc | date: 'medium' }}</small>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <p class="panel__empty">No payments have been recorded yet.</p>
+                }
+              </mat-card>
+            }
+
+            @case ('recent-subscriptions') {
+              <mat-card class="panel">
+                <p class="section-kicker">Recent subscriptions</p>
+                <h2>Latest onboarding activity</h2>
+
+                @if (recentSubscriptions().length) {
+                  <div class="recent-subscriptions">
+                    @for (subscription of recentSubscriptions(); track trackRecentSubscription($index, subscription)) {
+                      <article class="recent-subscriptions__item">
+                        <div>
+                          <strong>{{ subscription.tenantName }}</strong>
+                          <small>{{ subscription.productName }} / {{ subscription.planName }} | {{ subscription.instanceKey }}</small>
+                        </div>
+                        <div class="recent-subscriptions__meta">
+                          <strong>{{ subscription.agreedAmount | currency: subscription.currency : 'symbol' : '1.2-2' }}</strong>
+                          <small>{{ subscription.status }}</small>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <p class="panel__empty">No recent subscriptions are available yet.</p>
+                }
+              </mat-card>
+            }
+
+            @case ('risk-accounts') {
+              <mat-card class="panel">
+                <p class="section-kicker">Risk accounts</p>
+                <h2>Tenants needing follow-up</h2>
+
+                @if (topRiskTenants().length) {
+                  <div class="risk-tenants">
+                    @for (tenant of topRiskTenants(); track trackRiskTenant($index, tenant)) {
+                      <article class="risk-tenants__item">
+                        <div>
+                          <strong>{{ tenant.tenantName }}</strong>
+                          <small>{{ tenant.countryName }}</small>
+                        </div>
+                        <div class="risk-tenants__badges">
+                          <span class="app-chip">Pending {{ tenant.paymentPendingSubscriptionCount }}</span>
+                          <span class="app-chip app-chip--warning">Overdue {{ tenant.overdueSubscriptionCount }}</span>
+                          <span class="app-chip">Expiry {{ tenant.nearExpirySubscriptionCount }}</span>
+                        </div>
+                        <div class="risk-tenants__amount">
+                          <strong>{{ tenant.outstandingReceivablesAmount | number: '1.2-2' }}</strong>
+                          <small>Outstanding amount</small>
+                        </div>
+                      </article>
+                    }
+                  </div>
+                } @else {
+                  <p class="panel__empty">No high-risk tenants are highlighted right now.</p>
+                }
+              </mat-card>
+            }
+
+            @case ('report-shortcuts') {
+              <mat-card class="panel">
+                <p class="section-kicker">Report shortcuts</p>
+                <h2>Jump straight into live analysis</h2>
+                <div class="report-shortcuts">
+                  @for (item of reportShortcuts(); track item.title) {
+                    <a class="report-shortcuts__item" [routerLink]="item.route" [queryParams]="item.queryParams ?? null">
+                      <strong>{{ item.title }}</strong>
+                      <p>{{ item.description }}</p>
+                    </a>
+                  }
+                </div>
+              </mat-card>
+            }
+          }
+        </section>
+      }
+    </div>
+  }
+</section>

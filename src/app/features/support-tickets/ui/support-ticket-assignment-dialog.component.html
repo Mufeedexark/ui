@@ -1,0 +1,51 @@
+<section class="ticket-assignment-dialog">
+  <header>
+    <span class="material-symbols-outlined">assignment_ind</span>
+    <div>
+      <p>Ticket ownership</p>
+      <h2>{{ headerTitle }}</h2>
+      <small>{{ data.ticket.ticketNumber }} | {{ data.ticket.tenantName }}</small>
+    </div>
+  </header>
+
+  <div class="ticket-assignment-dialog__summary">
+    <div>
+      <small>Current owner</small>
+      <span>{{ currentOwner }}</span>
+    </div>
+    <div>
+      <small>Status</small>
+      <span>{{ formatLabel(data.ticket.status) }}</span>
+    </div>
+  </div>
+
+  <app-searchable-select
+    label="Assign to"
+    [required]="true"
+    searchPlaceholder="Search users"
+    [options]="assignmentOptions()"
+    [errorText]="form.controls.assignedToUserId.hasError('sameUser') ? 'Select a different user.' : 'Select the ticket owner.'"
+    [formControl]="form.controls.assignedToUserId"
+  />
+
+  <mat-form-field appearance="outline">
+    <mat-label>Notes</mat-label>
+    <textarea
+      matInput
+      rows="4"
+      [formControl]="form.controls.note"
+      placeholder="Why is this ticket being assigned or reassigned?"
+    ></textarea>
+    @if (form.controls.note.hasError('required') && form.controls.note.touched) {
+      <mat-error>Notes are required.</mat-error>
+    }
+    @if (form.controls.note.hasError('maxlength')) {
+      <mat-error>Maximum 2000 characters allowed.</mat-error>
+    }
+  </mat-form-field>
+
+  <footer>
+    <button mat-stroked-button type="button" (click)="cancel()">Cancel</button>
+    <button mat-flat-button color="primary" type="button" (click)="confirm()">Update owner</button>
+  </footer>
+</section>

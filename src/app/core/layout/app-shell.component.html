@@ -1,0 +1,119 @@
+<mat-drawer-container class="shell">
+  <mat-drawer
+    #drawer
+    class="shell__drawer app-surface"
+    [mode]="isCompact() ? 'over' : 'side'"
+    [opened]="!isCompact()"
+  >
+    <div class="drawer-layout">
+      <div class="brand">
+        <div class="brand__badge">SM</div>
+        <div>
+          <p class="section-kicker">Admin workspace</p>
+          <h1>Subscription Manager</h1>
+          <p>Commercial operations for tenants, licenses, and recurring access.</p>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        @for (menu of standaloneMenus(); track menu.route) {
+          <a
+            class="nav__item nav__item--standalone"
+            [routerLink]="menu.route"
+            routerLinkActive="nav__item--active"
+            [routerLinkActiveOptions]="{ exact: true }"
+            (click)="selectStandaloneNavigationItem(drawer)"
+          >
+            <span class="material-symbols-outlined nav__icon">{{ menu.icon }}</span>
+            <span>
+              <strong>{{ menu.label }}</strong>
+              <small>{{ menu.description }}</small>
+            </span>
+          </a>
+        }
+
+        @for (group of navigationGroups(); track group.key) {
+          <section
+            class="nav__group"
+            [class.nav__group--active]="isGroupActive(group)"
+            [class.nav__group--expanded]="isGroupExpanded(group)"
+          >
+            <button
+              class="nav__group-toggle"
+              type="button"
+              (click)="toggleGroup(group)"
+              [attr.aria-expanded]="isGroupExpanded(group)"
+              [attr.aria-controls]="'nav-group-' + group.key"
+            >
+              <span class="nav__group-title">{{ group.label }}</span>
+              <span
+                class="material-symbols-outlined nav__group-chevron"
+                [class.nav__group-chevron--expanded]="isGroupExpanded(group)"
+              >
+                expand_more
+              </span>
+            </button>
+
+            @if (isGroupExpanded(group)) {
+              <div class="nav__group-items" [id]="'nav-group-' + group.key">
+                @for (item of group.items; track item.route) {
+                  <a
+                    class="nav__item"
+                    [routerLink]="item.route"
+                    routerLinkActive="nav__item--active"
+                    [routerLinkActiveOptions]="{ exact: item.route === '/dashboard' }"
+                    (click)="selectNavigationItem(group, drawer)"
+                  >
+                    <span class="material-symbols-outlined nav__icon">{{ item.icon }}</span>
+                    <span>
+                      <strong>{{ item.label }}</strong>
+                      <small>{{ item.description }}</small>
+                    </span>
+                  </a>
+                }
+              </div>
+            }
+          </section>
+        }
+      </nav>
+
+    </div>
+  </mat-drawer>
+
+  <mat-drawer-content class="shell__content">
+    <header class="topbar">
+      <button mat-icon-button type="button" class="topbar__toggle" (click)="drawer.toggle()">
+        <span class="material-symbols-outlined">menu</span>
+      </button>
+
+      <div class="topbar__heading">
+        <p class="section-kicker">{{ currentView().eyebrow }}</p>
+        <h2>{{ currentView().title }}</h2>
+        <p>{{ currentView().description }}</p>
+      </div>
+
+      <button class="profile" type="button" [matMenuTriggerFor]="profileMenu">
+        <span class="profile__avatar">{{ sessionService.displayName().charAt(0) || 'A' }}</span>
+        <span class="profile__text">
+          <strong>{{ sessionService.displayName() }}</strong>
+          <small>{{ sessionService.user()?.role || 'Admin' }}</small>
+        </span>
+        <span class="material-symbols-outlined">keyboard_arrow_down</span>
+      </button>
+      <mat-menu #profileMenu="matMenu">
+        <button mat-menu-item type="button" routerLink="/users">
+          <span class="material-symbols-outlined">manage_accounts</span>
+          <span>Manage users</span>
+        </button>
+        <button mat-menu-item type="button" (click)="logout()">
+          <span class="material-symbols-outlined">logout</span>
+          <span>Sign out</span>
+        </button>
+      </mat-menu>
+    </header>
+
+    <main class="workspace">
+      <router-outlet />
+    </main>
+  </mat-drawer-content>
+</mat-drawer-container>

@@ -1,0 +1,266 @@
+<section class="ticket-page">
+  <app-page-header
+    eyebrow="Support operations"
+    title="Support Tickets"
+    description="Create, assign, charge, and resolve tenant support requests with AMC and incident payment rules."
+  >
+    <div page-actions class="ticket-page__actions">
+      <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+      @if (canExport) {
+        <button mat-stroked-button type="button" (click)="exportTickets()" [disabled]="!hasResults()">Export CSV</button>
+      }
+      @if (canCreate) {
+        <button mat-flat-button type="button" (click)="openCreateDrawer()">New ticket</button>
+      }
+    </div>
+  </app-page-header>
+
+  <div class="ticket-page__summary">
+    <mat-card class="ticket-summary">
+      <p class="section-kicker">Total tickets</p>
+      <h2>{{ facade.totalCount() }}</h2>
+      <p>Support requests matching the current view.</p>
+    </mat-card>
+
+    <mat-card class="ticket-summary">
+      <p class="section-kicker">Waiting for payment</p>
+      <h2>{{ facade.waitingForPaymentCount() }}</h2>
+      <p>Chargeable tickets that need collection before work starts.</p>
+    </mat-card>
+  </div>
+
+  <mat-card class="ticket-panel">
+    <div class="ticket-panel__filters">
+      <mat-form-field appearance="outline">
+        <mat-label>Search tickets</mat-label>
+        <input matInput [formControl]="searchControl" placeholder="Ticket, tenant, product, or issue" />
+      </mat-form-field>
+
+      <app-searchable-select
+        [formControl]="sortControl"
+        label="Sort by"
+        searchPlaceholder="Search sort options"
+        [options]="sortSelectOptions"
+      />
+
+      <app-searchable-select
+        [formControl]="pageSizeControl"
+        label="Page size"
+        searchPlaceholder="Search page sizes"
+        [options]="pageSizeOptions"
+      />
+
+      @if (canPersonalizeView) {
+        <div class="ticket-panel__settings">
+          <button
+            mat-icon-button
+            type="button"
+            class="ticket-panel__settings-button"
+            (click)="togglePreferenceDialog()"
+            matTooltip="Grid settings"
+            aria-label="Grid settings"
+          >
+            <span class="material-symbols-outlined">settings</span>
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="app-loading-slot" [class.app-loading-slot--active]="facade.isLoading() || isLookupLoading()">
+      @if (facade.isLoading() || isLookupLoading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+    </div>
+
+    @if (facade.errorMessage()) {
+      <div class="ticket-panel__error">{{ facade.errorMessage() }}</div>
+    }
+
+    @if (hasResults()) {
+      <div class="ticket-table">
+        <div class="ticket-table__inner">
+          <div
+            class="ticket-table__header ticket-table__row"
+            [style.--ticket-grid-template]="tableTemplateColumns()"
+            cdkDropList
+            cdkDropListOrientation="horizontal"
+            [cdkDropListData]="visibleColumns()"
+            (cdkDropListDropped)="reorderVisibleColumns($event)"
+          >
+            @for (column of visibleColumns(); track trackByColumn($index, column)) {
+              <div
+                class="ticket-table__header-cell"
+                cdkDrag
+                cdkDragLockAxis="x"
+                [class.ticket-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+              >
+                <button
+                  type="button"
+                  class="app-grid-sort-button ticket-table__header-label"
+                  [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                  [disabled]="!column.isSortable"
+                  (click)="sortByColumn(column, $event)"
+                  [attr.aria-label]="'Sort by ' + column.label"
+                >
+                  <span>{{ column.label }}</span>
+                  @if (isSortedColumn(column)) {
+                    <span class="material-symbols-outlined app-grid-sort-button__icon">
+                      {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                    </span>
+                  }
+                </button>
+                <span class="ticket-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                <button
+                  type="button"
+                  class="ticket-table__resize-handle"
+                  (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                  [attr.aria-label]="'Resize ' + column.label + ' column'"
+                ></button>
+              </div>
+            }
+            <span class="ticket-table__actions-header">Actions</span>
+          </div>
+
+          @for (ticket of facade.tickets(); track trackByTicket($index, ticket)) {
+            <article class="ticket-table__row ticket-row" [style.--ticket-grid-template]="tableTemplateColumns()">
+              @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                <div class="ticket-cell" [style.min-width.px]="column.width ?? 120">
+                  <small class="ticket-cell__label">{{ column.label }}</small>
+                  @if (isPillColumn(column.columnKey)) {
+                    <span class="status-pill" [ngClass]="getColumnPillClass(ticket, column.columnKey)">
+                      {{ getColumnPrimaryText(ticket, column.columnKey) }}
+                    </span>
+                  } @else {
+                    <strong>{{ getColumnPrimaryText(ticket, column.columnKey) }}</strong>
+                  }
+                  @if (getColumnSecondaryText(ticket, column.columnKey)) {
+                    <small>{{ getColumnSecondaryText(ticket, column.columnKey) }}</small>
+                  }
+                </div>
+              }
+
+              <div class="ticket-row__actions">
+                @if (canAssignTicket(ticket)) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="ticket-row__action-button"
+                    matTooltip="Assign or reassign owner"
+                    aria-label="Assign or reassign owner"
+                    (click)="openAssignmentDialog(ticket)"
+                  >
+                    <span class="material-symbols-outlined">assignment_ind</span>
+                  </button>
+                }
+                @if (canChangeStatusForTicket(ticket)) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="ticket-row__action-button"
+                    matTooltip="Change ticket status"
+                    aria-label="Change ticket status"
+                    (click)="openStatusDialog(ticket)"
+                  >
+                    <span class="material-symbols-outlined">published_with_changes</span>
+                  </button>
+                }
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="ticket-row__action-button"
+                  matTooltip="View ticket history"
+                  aria-label="View ticket history"
+                  (click)="openHistoryDialog(ticket)"
+                >
+                    <span class="material-symbols-outlined">history</span>
+                  </button>
+                @if (canRecordPaymentForTicket(ticket)) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="ticket-row__action-button"
+                    matTooltip="Record support payment"
+                    aria-label="Record support payment"
+                    (click)="openPaymentDrawer(ticket)"
+                  >
+                    <span class="material-symbols-outlined">payments</span>
+                  </button>
+                }
+                @if (canEditTicket(ticket)) {
+                  <button
+                    mat-icon-button
+                    type="button"
+                    class="ticket-row__action-button"
+                    matTooltip="Edit ticket"
+                    aria-label="Edit ticket"
+                    (click)="openEditDrawer(ticket)"
+                  >
+                    <span class="material-symbols-outlined">edit</span>
+                  </button>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      </div>
+
+      <footer class="ticket-panel__footer">
+        <span>{{ pageRangeLabel() }}</span>
+        @if (facade.pageSize() > 0) {
+          <div class="ticket-panel__pager">
+            <button mat-stroked-button type="button" [disabled]="facade.pageNumber() <= 1" (click)="previousPage()">Previous</button>
+            <span>Page {{ facade.pageNumber() }} of {{ facade.totalPages() }}</span>
+            <button mat-flat-button type="button" [disabled]="facade.pageNumber() >= facade.totalPages()" (click)="nextPage()">Next</button>
+          </div>
+        }
+      </footer>
+    } @else {
+      <div class="ticket-panel__empty">
+        <span class="material-symbols-outlined">support_agent</span>
+        <h3>No support tickets found</h3>
+        <p>Create a tenant support request when a customer needs AMC, incident, or subscription support.</p>
+        @if (canCreate) {
+          <button mat-flat-button type="button" (click)="openCreateDrawer()">New ticket</button>
+        }
+      </div>
+    }
+  </mat-card>
+
+  @if (isPreferenceDialogOpen()) {
+    <div class="ticket-panel__settings-modal" (click)="closePreferenceDialog()">
+      <div class="ticket-panel__settings-modal-surface" (click)="$event.stopPropagation()">
+        <app-screen-grid-preferences-dialog
+          [opened]="isPreferenceDialogOpen()"
+          [preference]="screenPreference()"
+          [defaultPreference]="defaultScreenPreference"
+          [sortOptions]="sortOptions"
+          [saving]="isPreferenceSaving()"
+          (save)="savePreferences($event)"
+          (cancel)="closePreferenceDialog()"
+        />
+      </div>
+    </div>
+  }
+</section>
+
+<app-support-ticket-form-drawer
+  [opened]="facade.isDrawerOpen()"
+  [mode]="facade.drawerState().mode"
+  [ticket]="facade.drawerState().ticket"
+  [tenants]="tenants()"
+  [subscriptions]="subscriptions()"
+  [assignmentUsers]="assignmentUsers()"
+  [submitting]="facade.isSaving()"
+  [canOverrideCharge]="canOverrideCharge"
+  (save)="saveTicket($event)"
+  (cancel)="facade.closeDrawer()"
+/>
+
+<app-support-ticket-payment-drawer
+  [opened]="facade.isPaymentDrawerOpen()"
+  [ticket]="facade.paymentTicket()"
+  [defaultCollectedBy]="defaultCollectedBy()"
+  [submitting]="facade.isSaving()"
+  (save)="recordPayment($event)"
+  (cancel)="facade.closePaymentDrawer()"
+/>

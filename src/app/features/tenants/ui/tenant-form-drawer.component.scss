@@ -1,0 +1,112 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(15, 23, 42, 0.22);
+}
+
+.tenant-drawer {
+  width: min(78rem, calc(100vw - 1rem));
+  max-width: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0.7rem;
+  height: 100dvh;
+  overflow: hidden;
+  padding: 0.9rem 1rem;
+  box-shadow: -18px 0 42px rgba(15, 23, 42, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(248, 250, 252, 0.96));
+}
+
+.tenant-drawer__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tenant-drawer__header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  letter-spacing: -0.03em;
+}
+
+.tenant-drawer__header p:last-child {
+  margin: 0.45rem 0 0;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.tenant-drawer__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  white-space: nowrap;
+}
+
+.tenant-drawer__body {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.tenant-drawer__form {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+}
+
+.tenant-drawer__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem 0.7rem;
+  align-content: start;
+}
+
+.tenant-drawer__full {
+  grid-column: 1 / -1;
+}
+
+:host ::ng-deep .tenant-drawer .mat-mdc-form-field {
+  --mat-form-field-container-height: 3rem;
+  --mat-form-field-container-vertical-padding: 0.55rem;
+}
+
+:host ::ng-deep .tenant-drawer .mat-mdc-text-field-wrapper {
+  min-height: 3rem;
+}
+
+:host ::ng-deep .tenant-drawer .mat-mdc-form-field-infix {
+  min-height: 3rem;
+  padding-top: 0.65rem;
+  padding-bottom: 0.45rem;
+}
+
+:host ::ng-deep .tenant-drawer .mdc-floating-label,
+:host ::ng-deep .tenant-drawer .mat-mdc-input-element,
+:host ::ng-deep .tenant-drawer .mat-mdc-select-value-text {
+  font-size: 0.95rem;
+}
+
+:host ::ng-deep .tenant-drawer textarea.mat-mdc-input-element {
+  min-height: 4.75rem;
+  resize: vertical;
+}
+
+@media (max-width: 1200px) {
+  .tenant-drawer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .tenant-drawer__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .tenant-drawer__header {
+    flex-direction: column;
+  }
+}

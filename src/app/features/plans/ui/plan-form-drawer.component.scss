@@ -1,0 +1,132 @@
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(15, 23, 42, 0.22);
+}
+
+.plan-drawer {
+  width: min(86rem, calc(100vw - 1rem));
+  max-width: 100%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0.6rem;
+  height: 100dvh;
+  overflow: hidden;
+  padding: 0.8rem 0.9rem 0.9rem;
+  box-shadow: -18px 0 42px rgba(15, 23, 42, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(248, 250, 252, 0.96));
+}
+
+.plan-drawer__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.plan-drawer__header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  letter-spacing: -0.03em;
+}
+
+.plan-drawer__header p:last-child {
+  margin: 0.22rem 0 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.plan-drawer__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  white-space: nowrap;
+}
+
+.plan-drawer__body {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.plan-drawer__form {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+}
+
+.plan-drawer__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.65rem;
+}
+
+.plan-drawer__full {
+  grid-column: 1 / -1;
+}
+
+.plan-drawer__toggles {
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.pricing-section {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.82rem 0.9rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--border-subtle);
+}
+
+.pricing-section__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.pricing-section__header h3 {
+  margin: 0;
+  font-size: 0.98rem;
+}
+
+.pricing-section__header p:last-child {
+  margin: 0.2rem 0 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.pricing-section__rows {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.pricing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.7fr) auto auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.72rem 0.78rem;
+  border-radius: 0.85rem;
+  background: rgba(248, 250, 252, 0.85);
+}
+
+@media (max-width: 900px) {
+  .plan-drawer__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pricing-section__header,
+  .plan-drawer__header {
+    flex-direction: column;
+  }
+
+  .pricing-row {
+    grid-template-columns: 1fr;
+  }
+}

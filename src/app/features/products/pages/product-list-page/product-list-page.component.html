@@ -1,0 +1,224 @@
+<section class="product-page">
+      <app-page-header
+        eyebrow="Catalog management"
+        title="Products"
+        description="Manage the product catalog that plans, pricing, and subscriptions build on top of, with saved grid and export preferences."
+      >
+        <div page-actions class="product-page__header-actions">
+          <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+          <button mat-stroked-button type="button" (click)="exportProducts()" [disabled]="!hasResults()">Export CSV</button>
+          @if (canManageProducts) {
+            <button mat-flat-button type="button" (click)="openCreate()">Add product</button>
+          }
+        </div>
+      </app-page-header>
+
+      <div class="product-page__summary">
+        <mat-card class="product-summary">
+          <p class="section-kicker">Catalog size</p>
+          <h2>{{ facade.totalCount() }}</h2>
+          <p>Products currently matching the selected filter.</p>
+        </mat-card>
+
+        <mat-card class="product-summary">
+          <p class="section-kicker">Active on page</p>
+          <h2>{{ facade.activeCount() }}</h2>
+          <p>Products ready to be used in plan and subscription flows.</p>
+        </mat-card>
+      </div>
+
+      <mat-card class="product-panel">
+        <div class="product-panel__filters">
+          <mat-form-field appearance="outline">
+            <mat-label>Search products</mat-label>
+            <input matInput [formControl]="searchControl" placeholder="Product name or code" />
+          </mat-form-field>
+
+          <app-searchable-select
+            [formControl]="sortControl"
+            label="Sort by"
+            searchPlaceholder="Search sort options"
+            [options]="sortSelectOptions"
+          />
+
+          <app-searchable-select
+            [formControl]="pageSizeControl"
+            label="Page size"
+            searchPlaceholder="Search page sizes"
+            [options]="pageSizeOptions"
+          />
+
+          @if (canPersonalizeView) {
+            <div class="product-panel__settings">
+              <button
+                mat-icon-button
+                type="button"
+                class="product-panel__settings-button"
+                (click)="togglePreferenceDialog()"
+                matTooltip="Grid settings"
+                aria-label="Grid settings"
+              >
+                <span class="material-symbols-outlined">settings</span>
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="app-loading-slot" [class.app-loading-slot--active]="facade.isLoading()" [attr.aria-hidden]="!facade.isLoading()">
+          @if (facade.isLoading()) {
+            <mat-progress-bar mode="indeterminate" />
+          }
+        </div>
+
+        @if (facade.errorMessage()) {
+          <div class="product-panel__error">{{ facade.errorMessage() }}</div>
+        }
+
+        @if (hasResults()) {
+          <div class="product-table">
+            <div class="product-table__inner">
+              <div
+                class="product-table__header product-table__row"
+                [style.--product-grid-template]="tableTemplateColumns()"
+                cdkDropList
+                cdkDropListOrientation="horizontal"
+                [cdkDropListData]="visibleColumns()"
+                (cdkDropListDropped)="reorderVisibleColumns($event)"
+              >
+                @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                  <div
+                    class="product-table__header-cell"
+                    cdkDrag
+                    cdkDragLockAxis="x"
+                    [class.product-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+                  >
+                    <button
+                      type="button"
+                      class="app-grid-sort-button product-table__header-label"
+                      [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                      [disabled]="!column.isSortable"
+                      (click)="sortByColumn(column, $event)"
+                      [attr.aria-label]="'Sort by ' + column.label"
+                    >
+                      <span>{{ column.label }}</span>
+                      @if (isSortedColumn(column)) {
+                        <span class="material-symbols-outlined app-grid-sort-button__icon">
+                          {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                        </span>
+                      }
+                    </button>
+                    <span class="product-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                    <button
+                      type="button"
+                      class="product-table__resize-handle"
+                      (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                      [attr.aria-label]="'Resize ' + column.label + ' column'"
+                    ></button>
+                  </div>
+                }
+                <span class="product-table__actions-header">Actions</span>
+              </div>
+
+              @for (product of facade.products(); track trackByProduct($index, product)) {
+                <article class="product-table__row product-row" [style.--product-grid-template]="tableTemplateColumns()">
+                  @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                    <div class="product-cell" [style.min-width.px]="column.width ?? 120">
+                      <small class="product-cell__label">{{ column.label }}</small>
+                      @if (isStatusColumn(column.columnKey)) {
+                        <span class="status-pill" [class.status-pill--inactive]="!product.isActive">
+                          {{ getColumnText(product, column.columnKey) }}
+                        </span>
+                      } @else {
+                        <strong>{{ getColumnText(product, column.columnKey) }}</strong>
+                      }
+                    </div>
+                  }
+
+                  <div class="product-row__actions">
+                    @if (canManageProducts) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="product-row__action-button"
+                        (click)="openEdit(product)"
+                        matTooltip="Edit product"
+                        aria-label="Edit product"
+                      >
+                        <span class="material-symbols-outlined">edit</span>
+                      </button>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="product-row__action-button"
+                        (click)="toggleActive(product)"
+                        [matTooltip]="product.isActive ? 'Deactivate product' : 'Activate product'"
+                        [attr.aria-label]="product.isActive ? 'Deactivate product' : 'Activate product'"
+                      >
+                        <span class="material-symbols-outlined">
+                          {{ product.isActive ? 'toggle_off' : 'toggle_on' }}
+                        </span>
+                      </button>
+                    } @else {
+                      <span class="product-row__readonly" matTooltip="Read-only access" aria-label="Read-only access">
+                        <span class="material-symbols-outlined">visibility</span>
+                      </span>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          </div>
+
+          <div class="product-panel__footer">
+            <span>{{ pageRangeLabel() }}</span>
+            <div class="product-panel__pager">
+              <button mat-stroked-button type="button" (click)="previousPage()">Previous</button>
+              <span>Page {{ facade.pageNumber() }} of {{ facade.totalPages() }}</span>
+              <button mat-flat-button type="button" (click)="nextPage()">Next</button>
+            </div>
+          </div>
+        } @else {
+          <div class="product-panel__empty">
+            <span class="material-symbols-outlined">deployed_code</span>
+            <h3>No products found</h3>
+            <p>
+              @if (canManageProducts) {
+                Create the first subscription-enabled product to start building plans and pricing.
+              } @else {
+                No products match the current filter.
+              }
+            </p>
+            @if (canManageProducts) {
+              <button mat-flat-button type="button" (click)="openCreate()">Create product</button>
+            }
+          </div>
+        }
+      </mat-card>
+
+      @if (isPreferenceDialogOpen()) {
+        <div class="product-panel__settings-modal" (click)="closePreferenceDialog()">
+          <div class="product-panel__settings-modal-surface" (click)="$event.stopPropagation()">
+            <app-screen-grid-preferences-dialog
+              [opened]="isPreferenceDialogOpen()"
+              [preference]="screenPreference()"
+              [defaultPreference]="defaultScreenPreference"
+              [sortOptions]="sortOptions"
+              [saving]="isPreferenceSaving()"
+              (save)="savePreferences($event)"
+              (cancel)="closePreferenceDialog()"
+            />
+          </div>
+        </div>
+      }
+    </section>
+
+@if (facade.isDrawerOpen()) {
+  <app-product-form-drawer
+    [opened]="facade.isDrawerOpen()"
+    [mode]="facade.drawerState().mode"
+    [product]="facade.drawerState().product"
+    [submitting]="facade.isSaving()"
+    (save)="saveProduct($event)"
+    (cancel)="closeDrawer()"
+  />
+}

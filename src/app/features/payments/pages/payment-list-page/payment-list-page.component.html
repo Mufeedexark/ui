@@ -1,0 +1,208 @@
+<section class="payment-page">
+      <app-page-header
+        eyebrow="Finance operations"
+        title="Payments"
+        description="Record offline collections for plan charges, setup fees, AMC, server billing, and incident support while keeping finance references export-ready."
+      >
+        <div page-actions class="payment-page__header-actions">
+          <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+          <button mat-stroked-button type="button" (click)="exportPayments()" [disabled]="!hasResults()">Export CSV</button>
+          <button
+            mat-flat-button
+            type="button"
+            (click)="openRecord()"
+            [disabled]="!canRecordPayments || !billableSubscriptionCount()"
+          >
+            Record payment
+          </button>
+        </div>
+      </app-page-header>
+
+      <div class="payment-page__summary">
+        <mat-card class="payment-summary">
+          <p class="section-kicker">Total records</p>
+          <h2>{{ facade.totalCount() }}</h2>
+          <p>Payments matching the current view.</p>
+        </mat-card>
+
+        <mat-card class="payment-summary">
+          <p class="section-kicker">Visible rows</p>
+          <h2>{{ visiblePaymentCount() }}</h2>
+          <p>Records on the current page.</p>
+        </mat-card>
+
+        <mat-card class="payment-summary">
+          <p class="section-kicker">Confirmed</p>
+          <h2>{{ facade.confirmedCount() }}</h2>
+          <p>Payments already marked as confirmed.</p>
+        </mat-card>
+
+        <mat-card class="payment-summary">
+          <p class="section-kicker">Billable subscriptions</p>
+          <h2>{{ billableSubscriptionCount() }}</h2>
+          <p>Subscriptions available for collection or renewal.</p>
+        </mat-card>
+      </div>
+
+      <mat-card class="payment-panel">
+        <div class="payment-panel__filters">
+          <mat-form-field appearance="outline">
+            <mat-label>Search payments</mat-label>
+            <input
+              matInput
+              [formControl]="searchControl"
+              placeholder="Reference, collector, tenant, product, or plan"
+            />
+          </mat-form-field>
+
+          <app-searchable-select
+            [formControl]="pageSizeControl"
+            label="Page size"
+            searchPlaceholder="Search page sizes"
+            [options]="pageSizeOptions"
+          />
+
+          @if (canPersonalizeView) {
+            <div class="payment-panel__settings">
+              <button
+                mat-icon-button
+                type="button"
+                class="payment-panel__settings-button"
+                (click)="togglePreferenceDialog()"
+                matTooltip="Grid settings"
+                aria-label="Grid settings"
+              >
+                <span class="material-symbols-outlined">settings</span>
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="app-loading-slot" [class.app-loading-slot--active]="facade.isLoading()" [attr.aria-hidden]="!facade.isLoading()">
+          @if (facade.isLoading()) {
+            <mat-progress-bar mode="indeterminate" />
+          }
+        </div>
+
+        @if (facade.errorMessage()) {
+          <div class="payment-panel__error">{{ facade.errorMessage() }}</div>
+        }
+
+        @if (hasResults()) {
+          <div class="payment-table">
+            <div class="payment-table__inner">
+              <div
+                class="payment-table__header payment-table__row"
+                [style.--payment-grid-template]="tableTemplateColumns()"
+                cdkDropList
+                cdkDropListOrientation="horizontal"
+                [cdkDropListData]="visibleColumns()"
+                (cdkDropListDropped)="reorderVisibleColumns($event)"
+              >
+                @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                  <div
+                    class="payment-table__header-cell"
+                    cdkDrag
+                    cdkDragLockAxis="x"
+                    [class.payment-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+                  >
+                    <button
+                      type="button"
+                      class="app-grid-sort-button payment-table__header-label"
+                      [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                      [disabled]="!column.isSortable"
+                      (click)="sortByColumn(column, $event)"
+                      [attr.aria-label]="'Sort by ' + column.label"
+                    >
+                      <span>{{ column.label }}</span>
+                      @if (isSortedColumn(column)) {
+                        <span class="material-symbols-outlined app-grid-sort-button__icon">
+                          {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                        </span>
+                      }
+                    </button>
+                    <span class="payment-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                    <button
+                      type="button"
+                      class="payment-table__resize-handle"
+                      (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                      [attr.aria-label]="'Resize ' + column.label + ' column'"
+                    ></button>
+                  </div>
+                }
+              </div>
+
+              @for (payment of facade.payments(); track trackByPayment($index, payment)) {
+                <article class="payment-table__row payment-row" [style.--payment-grid-template]="tableTemplateColumns()">
+                  @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                    <div class="payment-cell" [style.min-width.px]="column.width ?? 120">
+                      <small class="payment-cell__label">{{ column.label }}</small>
+                      @if (isStatusColumn(column.columnKey)) {
+                        <span class="status-pill" [ngClass]="getStatusClass(payment.status)">
+                          {{ getColumnText(payment, column.columnKey) }}
+                        </span>
+                      } @else {
+                        <strong>{{ getColumnText(payment, column.columnKey) }}</strong>
+                      }
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          </div>
+
+          <div class="payment-panel__footer">
+            <span>{{ pageRangeLabel() }}</span>
+            <div class="payment-panel__pager">
+              <button mat-stroked-button type="button" (click)="previousPage()">Previous</button>
+              <span>Page {{ facade.pageNumber() }} of {{ facade.totalPages() }}</span>
+              <button mat-flat-button type="button" (click)="nextPage()">Next</button>
+            </div>
+          </div>
+        } @else {
+          <div class="payment-panel__empty">
+            <span class="material-symbols-outlined">receipt_long</span>
+            <h3>No payments found</h3>
+            <p>Record the first manual collection to activate a plan, settle AMC, capture setup fees, or log another supported charge.</p>
+            <button
+              mat-flat-button
+              type="button"
+              (click)="openRecord()"
+              [disabled]="!canRecordPayments || !billableSubscriptionCount()"
+            >
+              Record payment
+            </button>
+          </div>
+        }
+      </mat-card>
+
+      @if (isPreferenceDialogOpen()) {
+        <div class="payment-panel__settings-modal" (click)="closePreferenceDialog()">
+          <div class="payment-panel__settings-modal-surface" (click)="$event.stopPropagation()">
+            <app-screen-grid-preferences-dialog
+              [opened]="isPreferenceDialogOpen()"
+              [preference]="screenPreference()"
+              [defaultPreference]="defaultScreenPreference"
+              [sortOptions]="sortOptions"
+              [saving]="isPreferenceSaving()"
+              (save)="savePreferences($event)"
+              (cancel)="closePreferenceDialog()"
+            />
+          </div>
+        </div>
+      }
+    </section>
+
+@if (facade.isDrawerOpen()) {
+  <app-payment-form-drawer
+    [opened]="facade.isDrawerOpen()"
+    [tenants]="facade.tenants()"
+    [products]="facade.products()"
+    [subscriptions]="facade.subscriptions()"
+    [initialSubscriptionId]="facade.drawerSubscriptionId()"
+    [defaultCollectedBy]="facade.defaultCollector()"
+    [submitting]="facade.isSaving()"
+    (save)="savePayment($event)"
+    (cancel)="closeDrawer()"
+  />
+}

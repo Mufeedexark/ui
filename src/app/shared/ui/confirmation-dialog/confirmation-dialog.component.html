@@ -1,0 +1,27 @@
+<section class="confirmation-dialog" [class.confirmation-dialog--danger]="data.tone === 'danger'">
+  <div class="confirmation-dialog__icon">
+    <span class="material-symbols-outlined">
+      {{ data.tone === 'danger' ? 'warning' : 'help' }}
+    </span>
+  </div>
+
+  <div class="confirmation-dialog__content">
+    <h2>{{ data.title }}</h2>
+    <div class="confirmation-dialog__body">
+      <p>{{ data.message }}</p>
+    </div>
+    <div class="confirmation-dialog__actions">
+      <button mat-stroked-button type="button" (click)="cancel()">
+        {{ data.cancelLabel || 'Cancel' }}
+      </button>
+      <button
+        mat-flat-button
+        type="button"
+        [class.confirmation-dialog__confirm--danger]="data.tone === 'danger'"
+        (click)="confirm()"
+      >
+        {{ data.confirmLabel || 'Confirm' }}
+      </button>
+    </div>
+  </div>
+</section>

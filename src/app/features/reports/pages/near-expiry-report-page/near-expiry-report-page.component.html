@@ -1,0 +1,206 @@
+<section class="report-page">
+  <app-page-header
+    eyebrow="Subscriptions report"
+    title="Near Expiry"
+    description="Track subscriptions, trials, and grace windows that are approaching expiry so teams can act before service is interrupted."
+  >
+    <div page-actions class="report-page__actions">
+      <a mat-stroked-button routerLink="/reports">Back to reports</a>
+      <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+      @if (canExport) {
+        <button mat-stroked-button type="button" (click)="exportRows()" [disabled]="!hasResults()">Export CSV</button>
+      }
+    </div>
+  </app-page-header>
+
+  <div class="report-page__summary">
+    <mat-card class="report-summary">
+      <p class="section-kicker">Matching subscriptions</p>
+      <h2>{{ totalCount() }}</h2>
+      <p>Subscriptions expiring within the selected window.</p>
+    </mat-card>
+
+    <mat-card class="report-summary">
+      <p class="section-kicker">Trials on page</p>
+      <h2>{{ trialVisibleCount() }}</h2>
+      <p>Visible subscriptions still inside a trial window.</p>
+    </mat-card>
+
+    <mat-card class="report-summary">
+      <p class="section-kicker">Grace-window rows</p>
+      <h2>{{ graceVisibleCount() }}</h2>
+      <p>Visible subscriptions already inside a payment-due grace period.</p>
+    </mat-card>
+
+    <mat-card class="report-summary">
+      <p class="section-kicker">Visible amount</p>
+      <h2>{{ visibleAmount() }}</h2>
+      <p>Visible agreed amount grouped by subscription currency.</p>
+    </mat-card>
+  </div>
+
+  <mat-card class="report-panel">
+    <div class="report-panel__filters">
+      <mat-form-field appearance="outline">
+        <mat-label>Search subscriptions</mat-label>
+        <input matInput [formControl]="searchControl" placeholder="Tenant, product, plan, or instance key" />
+      </mat-form-field>
+
+      <app-searchable-select
+        [formControl]="daysControl"
+        label="Expiry window"
+        searchPlaceholder="Search expiry windows"
+        [options]="daysSelectOptions"
+      />
+
+      <app-searchable-select
+        [formControl]="countryIdControl"
+        label="Country"
+        searchPlaceholder="Search countries"
+        [options]="countrySelectOptions()"
+      />
+
+      <app-searchable-select
+        [formControl]="currencyCodeControl"
+        label="Currency"
+        searchPlaceholder="Search currencies"
+        [options]="currencySelectOptions()"
+      />
+
+      <app-searchable-select
+        [formControl]="sortControl"
+        label="Sort by"
+        searchPlaceholder="Search sort options"
+        [options]="sortSelectOptions"
+      />
+
+      <app-searchable-select
+        [formControl]="pageSizeControl"
+        label="Page size"
+        searchPlaceholder="Search page sizes"
+        [options]="pageSizeOptions"
+      />
+
+      @if (canPersonalizeView) {
+        <div class="report-panel__settings">
+          <button
+            mat-icon-button
+            type="button"
+            class="report-panel__settings-button"
+            (click)="togglePreferenceDialog()"
+            matTooltip="Grid settings"
+            aria-label="Grid settings"
+          >
+            <span class="material-symbols-outlined">settings</span>
+          </button>
+        </div>
+      }
+
+      <div class="report-panel__inline-actions">
+        <button mat-flat-button type="button" (click)="applyFilters()">Apply filters</button>
+      </div>
+    </div>
+
+    <div class="app-loading-slot" [class.app-loading-slot--active]="isLoading()" [attr.aria-hidden]="!isLoading()">
+      @if (isLoading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="report-panel__error">{{ errorMessage() }}</div>
+    }
+
+    @if (hasResults()) {
+      <div class="report-table">
+        <div class="report-table__inner">
+          <div
+            class="report-table__header report-table__row"
+            [style.--report-grid-template]="tableTemplateColumns()"
+            cdkDropList
+            cdkDropListOrientation="horizontal"
+            [cdkDropListData]="visibleColumns()"
+            (cdkDropListDropped)="reorderVisibleColumns($event)"
+          >
+            @for (column of visibleColumns(); track trackByColumn($index, column)) {
+              <div
+                class="report-table__header-cell"
+                cdkDrag
+                cdkDragLockAxis="x"
+                [class.report-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+              >
+                <button
+                  type="button"
+                  class="app-grid-sort-button report-table__header-label"
+                  [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                  [disabled]="!column.isSortable"
+                  (click)="sortByColumn(column, $event)"
+                  [attr.aria-label]="'Sort by ' + column.label"
+                >
+                  <span>{{ column.label }}</span>
+                  @if (isSortedColumn(column)) {
+                    <span class="material-symbols-outlined app-grid-sort-button__icon">
+                      {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                    </span>
+                  }
+                </button>
+                <span class="report-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                <button
+                  type="button"
+                  class="report-table__resize-handle"
+                  (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                  [attr.aria-label]="'Resize ' + column.label + ' column'"
+                ></button>
+              </div>
+            }
+          </div>
+
+          @for (row of rows(); track trackByRow($index, row)) {
+            <article class="report-table__row report-row" [style.--report-grid-template]="tableTemplateColumns()">
+              @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                <div class="report-cell" [style.min-width.px]="column.width ?? 120">
+                  <small class="report-cell__label">{{ column.label }}</small>
+                  @if (isStatusColumn(column.columnKey)) {
+                    <span class="status-pill">{{ getColumnText(row, column.columnKey) }}</span>
+                  } @else {
+                    <strong>{{ getColumnText(row, column.columnKey) }}</strong>
+                  }
+                </div>
+              }
+            </article>
+          }
+        </div>
+      </div>
+
+      <div class="report-panel__footer">
+        <span>{{ pageRangeLabel() }}</span>
+        <div class="report-panel__pager">
+          <button mat-stroked-button type="button" (click)="previousPage()">Previous</button>
+          <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
+          <button mat-flat-button type="button" (click)="nextPage()">Next</button>
+        </div>
+      </div>
+    } @else {
+      <div class="report-panel__empty">
+        <h3>No near-expiry subscriptions found</h3>
+        <p>The current filters do not match any subscriptions approaching expiry in the selected window.</p>
+      </div>
+    }
+  </mat-card>
+
+  @if (isPreferenceDialogOpen()) {
+    <div class="report-panel__settings-modal" (click)="closePreferenceDialog()">
+      <div class="report-panel__settings-modal-surface" (click)="$event.stopPropagation()">
+        <app-screen-grid-preferences-dialog
+          [opened]="isPreferenceDialogOpen()"
+          [preference]="screenPreference()"
+          [defaultPreference]="defaultScreenPreference"
+          [sortOptions]="sortOptions"
+          [saving]="isPreferenceSaving()"
+          (save)="savePreferences($event)"
+          (cancel)="closePreferenceDialog()"
+        />
+      </div>
+    </div>
+  }
+</section>

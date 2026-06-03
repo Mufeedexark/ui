@@ -1,0 +1,215 @@
+<section class="payment-drawer">
+  <div class="payment-drawer__header">
+    <div>
+      <p class="section-kicker">Manual collection</p>
+      <h2>Record a payment</h2>
+      <p>Capture an offline collection, reference details, and the subscription charge it should settle.</p>
+    </div>
+
+    <div class="payment-drawer__header-actions">
+      <button mat-stroked-button type="button" (click)="cancel.emit()">Cancel</button>
+      <button mat-flat-button type="submit" form="payment-form" [disabled]="submitting()">
+        {{ submitting() ? 'Recording...' : 'Record payment' }}
+      </button>
+    </div>
+  </div>
+
+  <mat-divider />
+
+  <form id="payment-form" [formGroup]="form" (ngSubmit)="submit()" class="payment-drawer__form">
+    <div class="payment-drawer__grid">
+      <app-searchable-select
+        class="payment-drawer__full"
+        label="Tenant"
+        hint="Select tenant first to load available subscriptions."
+        [required]="true"
+        [options]="tenantSelectOptions()"
+        formControlName="tenantId"
+      />
+
+      <app-searchable-select
+        label="Product filter"
+        hint="Optional filter after tenant selection."
+        [options]="productSelectOptions()"
+        formControlName="productId"
+      />
+
+      <app-searchable-select
+        label="Subscription"
+        hint="Choose the subscription agreement you want to settle."
+        [required]="true"
+        [options]="subscriptionSelectOptions()"
+        formControlName="subscriptionId"
+      />
+
+      <div class="payment-drawer__full payment-drawer__charge-panel">
+        <div class="payment-drawer__charge-panel-copy">
+          <strong>Charges to settle</strong>
+          <span>{{ subscriptionChargeHint() }}</span>
+        </div>
+
+        @if (selectedSubscription()) {
+          @if (hasChargeOptions()) {
+            <div class="payment-drawer__charge-list">
+              @for (charge of chargeSelections(); track trackByCharge($index, charge)) {
+                <article class="payment-drawer__charge-item">
+                  <div class="payment-drawer__charge-checkbox">
+                    <input
+                      type="checkbox"
+                      [checked]="charge.isSelected"
+                      (change)="toggleChargeSelection(charge.paymentPurpose, $any($event.target).checked)"
+                    />
+                  </div>
+
+                  <div class="payment-drawer__charge-copy">
+                    <strong>{{ charge.label }}</strong>
+                    <span>{{ charge.hint }}</span>
+                    <small>{{ charge.dueLabel }}: {{ charge.dueValue }}</small>
+                  </div>
+
+                  <mat-form-field appearance="outline" class="payment-drawer__charge-amount">
+                    <mat-label>Amount</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      [value]="charge.amount"
+                      [readonly]="!charge.isAmountEditable"
+                      [disabled]="!charge.isSelected"
+                      (input)="updateChargeAmount(charge.paymentPurpose, +$any($event.target).value)"
+                    />
+                  </mat-form-field>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="payment-drawer__charge-empty">
+              All configured charges for this subscription are already settled or not due yet.
+            </div>
+          }
+        } @else {
+          <div class="payment-drawer__charge-empty">
+            Select a subscription first to load the available charge rows.
+          </div>
+        }
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Currency</mat-label>
+        <input matInput formControlName="currency" maxlength="3" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Payment date and time</mat-label>
+        <input matInput type="datetime-local" formControlName="paymentDateLocal" />
+      </mat-form-field>
+
+      <app-searchable-select
+        label="Payment mode"
+        [required]="true"
+        [options]="paymentModeSelectOptions"
+        formControlName="paymentMode"
+      />
+
+      <mat-form-field appearance="outline">
+        <mat-label>{{ referenceLabel() }}</mat-label>
+        <input matInput formControlName="referenceNumber" placeholder="Receipt, transfer, or cheque reference" />
+        <mat-hint>{{ referenceHint() }}</mat-hint>
+      </mat-form-field>
+
+      @if (isChequeMode()) {
+        <mat-form-field appearance="outline">
+          <mat-label>Cheque date</mat-label>
+          <input matInput type="date" formControlName="chequeDate" />
+        </mat-form-field>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Collected by</mat-label>
+        <input matInput formControlName="collectedBy" />
+      </mat-form-field>
+
+      <div class="payment-drawer__full payment-drawer__upload">
+        <label class="payment-drawer__upload-label" for="payment-attachment">Attachment</label>
+        <input
+          id="payment-attachment"
+          type="file"
+          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+          (change)="onAttachmentSelected($event)"
+        />
+        <small>
+          @if (isChequeMode()) {
+            Upload cheque image proof. JPG, PNG, or WEBP only.
+          } @else {
+            Optional image proof for the manual collection.
+          }
+        </small>
+        @if (selectedAttachmentName()) {
+          <span class="payment-drawer__upload-file">{{ selectedAttachmentName() }}</span>
+        }
+      </div>
+
+      <mat-form-field appearance="outline" class="payment-drawer__full">
+        <mat-label>Notes</mat-label>
+        <textarea matInput rows="4" formControlName="notes"></textarea>
+      </mat-form-field>
+    </div>
+
+    @if (selectedSubscription(); as subscription) {
+      <div class="payment-drawer__context">
+        <div>
+          <small>Selected charges</small>
+          <strong>{{ selectedChargeCount() }}</strong>
+          <span>
+            @if (hasSelectedCharges()) {
+              {{ selectedChargeTotal() | currency: subscription.currency : 'symbol' : '1.2-2' }} total selected.
+            } @else {
+              Choose one or more charge rows above.
+            }
+          </span>
+        </div>
+        <div>
+          <small>Status</small>
+          <strong>{{ subscription.status }}</strong>
+        </div>
+        <div>
+          <small>Subscription end</small>
+          <strong>{{ getSubscriptionEndDate(subscription) }}</strong>
+          <span>{{ getSubscriptionEndCaption(subscription) }}</span>
+        </div>
+        <div>
+          <small>Commercial model</small>
+          <strong>{{ subscription.commercialModel }}</strong>
+          <span>{{ subscription.supportCoverageMode }} support coverage.</span>
+        </div>
+        <div>
+          <small>AMC validity</small>
+          <strong>{{ subscription.amcValidUntil || 'Not set' }}</strong>
+          <span>
+            @if (subscription.firstAmcCycleIncluded) {
+              First AMC cycle is included.
+            } @else {
+              AMC renewal is chargeable when support mode is AMC.
+            }
+          </span>
+        </div>
+        <div>
+          <small>Tenant</small>
+          <strong>{{ subscription.tenantName }}</strong>
+          <span>Tenant selected for collection.</span>
+        </div>
+        <div>
+          <small>Product</small>
+          <strong>{{ subscription.productCode }} | {{ subscription.productName }}</strong>
+          <span>Product linked to this subscription.</span>
+        </div>
+        <div>
+          <small>Plan</small>
+          <strong>{{ subscription.planCode }} | {{ subscription.planName }}</strong>
+          <span>{{ subscription.instanceKey }}</span>
+        </div>
+      </div>
+    }
+  </form>
+</section>

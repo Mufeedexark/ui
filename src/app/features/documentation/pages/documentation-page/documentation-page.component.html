@@ -1,0 +1,91 @@
+<section class="documentation-page">
+  <app-page-header
+    eyebrow="Help center"
+    title="Documentation"
+    description="View and download training guides, workflow documents, quick references, and technical notes from inside the application."
+  >
+    <div page-actions class="documentation-page__actions">
+      @if (selectedDocument(); as document) {
+        <button mat-stroked-button type="button" (click)="downloadDocument(document)" [disabled]="isDownloading()">
+          {{ isDownloading() ? 'Preparing...' : 'Download document' }}
+        </button>
+      }
+    </div>
+  </app-page-header>
+
+  <div
+    class="app-loading-slot"
+    [class.app-loading-slot--active]="isLoadingList() || isLoadingDocument()"
+    [attr.aria-hidden]="!(isLoadingList() || isLoadingDocument())"
+  >
+    @if (isLoadingList() || isLoadingDocument()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+  </div>
+
+  @if (errorMessage()) {
+    <mat-card class="documentation-panel documentation-panel--error">
+      <strong>Documentation unavailable</strong>
+      <p>{{ errorMessage() }}</p>
+    </mat-card>
+  }
+
+  <div class="documentation-layout">
+    <aside class="documentation-sidebar">
+      <mat-card class="documentation-panel documentation-sidebar__panel">
+        <p class="section-kicker">Library</p>
+        <h2>Training documents</h2>
+        <p>Choose a document to preview. Downloads use the same authenticated API source.</p>
+
+        <div class="documentation-list">
+          @for (group of groupedDocuments(); track group.category) {
+            <section class="documentation-list__group">
+              <h3>{{ group.category }}</h3>
+              @for (document of group.documents; track document.slug) {
+                <button
+                  class="documentation-list__item"
+                  [class.documentation-list__item--active]="selectedSlug() === document.slug"
+                  type="button"
+                  (click)="selectDocument(document)"
+                >
+                  <span class="material-symbols-outlined">description</span>
+                  <span>
+                    <strong>{{ document.title }}</strong>
+                    <small>{{ document.description }}</small>
+                  </span>
+                </button>
+              }
+            </section>
+          }
+        </div>
+      </mat-card>
+    </aside>
+
+    <section class="documentation-viewer">
+      @if (selectedDocument(); as document) {
+        <mat-card class="documentation-panel documentation-viewer__panel">
+          <div class="documentation-viewer__header">
+            <div>
+              <p class="section-kicker">{{ document.category }}</p>
+              <h2>{{ document.title }}</h2>
+              <p>{{ document.description }}</p>
+              <small>Last updated {{ formatDate(document.lastModifiedUtc) }}</small>
+            </div>
+
+            <button mat-flat-button type="button" (click)="downloadDocument(document)" [disabled]="isDownloading()">
+              Download
+            </button>
+          </div>
+
+          <article class="documentation-viewer__content" [innerHTML]="renderedContent()"></article>
+        </mat-card>
+      } @else {
+        <mat-card class="documentation-panel documentation-viewer__empty">
+          <span class="material-symbols-outlined">menu_book</span>
+          <h2>Select a document</h2>
+          <p>Training and workflow material will appear here once the documentation library is loaded.</p>
+        </mat-card>
+      }
+    </section>
+  </div>
+</section>

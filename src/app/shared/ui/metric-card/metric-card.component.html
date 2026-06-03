@@ -1,0 +1,7 @@
+<mat-card class="metric-card" [class]="'metric-card--' + accent()">
+  <p class="metric-card__label">{{ label() }}</p>
+  <h3>{{ value() }}</h3>
+  @if (supportingText()) {
+    <p class="metric-card__supporting">{{ supportingText() }}</p>
+  }
+</mat-card>

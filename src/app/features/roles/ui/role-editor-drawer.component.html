@@ -1,0 +1,171 @@
+<section class="role-drawer">
+  <div class="role-drawer__header">
+    <div>
+      <p class="section-kicker">Roles and permissions</p>
+      <h2>{{ isEditMode ? 'Update role access' : 'Create a custom role' }}</h2>
+      <p>
+        {{ isEditMode
+          ? 'Refine the permission bundle assigned to this role without changing user-level records one by one.'
+          : 'Create a reusable permission bundle for page access and action-level control across the platform.' }}
+      </p>
+    </div>
+
+    <div class="role-drawer__header-actions">
+      <button mat-stroked-button type="button" (click)="cancel.emit()">Cancel</button>
+      <button mat-flat-button type="submit" form="role-form" [disabled]="submitting()">
+        {{ submitting() ? 'Saving...' : isEditMode ? 'Update role' : 'Create role' }}
+      </button>
+    </div>
+  </div>
+
+  <mat-divider />
+
+  <form id="role-form" [formGroup]="form" (ngSubmit)="submit()" class="role-drawer__form">
+    <div class="role-drawer__grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Role name</mat-label>
+        <input matInput formControlName="name" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="role-drawer__full">
+        <mat-label>Description</mat-label>
+        <textarea matInput rows="3" formControlName="description"></textarea>
+      </mat-form-field>
+    </div>
+
+    <div class="role-drawer__permission-header">
+      <div>
+        <strong>Permission assignment</strong>
+        <span>Use the module tree to expand only the areas you want to review and assign.</span>
+      </div>
+      <div class="role-drawer__permission-tools">
+        <button mat-button type="button" (click)="expandAllModules()">Expand all</button>
+        <button mat-button type="button" (click)="collapseAllModules()">Collapse all</button>
+        <span class="role-drawer__selection-count">{{ permissionSelection().length }} selected</span>
+      </div>
+    </div>
+
+    <div class="permission-tree">
+      @for (moduleGroup of permissionModules(); track moduleGroup.module) {
+        <section class="permission-tree__group">
+          <div class="permission-tree__branch">
+            <button
+              mat-icon-button
+              type="button"
+              class="permission-tree__toggle"
+              [attr.aria-label]="'Toggle ' + moduleGroup.module + ' permissions'"
+              (click)="toggleModuleExpansion(moduleGroup.module)"
+            >
+              <span class="material-symbols-outlined">
+                {{ isModuleExpanded(moduleGroup.module) ? 'expand_more' : 'chevron_right' }}
+              </span>
+            </button>
+
+            <mat-checkbox
+              class="permission-tree__checkbox"
+              [checked]="isModuleFullySelected(moduleGroup)"
+              [indeterminate]="isModulePartiallySelected(moduleGroup)"
+              (change)="toggleModule(moduleGroup, $event.checked)"
+            >
+              <span class="permission-tree__title">{{ moduleGroup.module }}</span>
+            </mat-checkbox>
+
+            <div class="permission-tree__meta">
+              <span>{{ getSelectedPermissionCount(moduleGroup) }}/{{ moduleGroup.permissions.length }} selected</span>
+            </div>
+
+            <button
+              mat-icon-button
+              type="button"
+              class="permission-tree__info"
+              [matTooltip]="getModuleTooltip(moduleGroup)"
+              matTooltipPosition="above"
+              aria-label="Module details"
+            >
+              <span class="material-symbols-outlined">info</span>
+            </button>
+          </div>
+
+          @if (isModuleExpanded(moduleGroup.module)) {
+            <div class="permission-tree__children">
+              @for (resource of moduleGroup.resources; track resource.resourceKey) {
+                <section class="permission-tree__resource">
+                  <div class="permission-tree__resource-branch">
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="permission-tree__toggle"
+                      [attr.aria-label]="'Toggle ' + resource.resourceName + ' actions'"
+                      (click)="toggleResourceExpansion(resource)"
+                    >
+                      <span class="material-symbols-outlined">
+                        {{ isResourceExpanded(resource) ? 'expand_more' : 'chevron_right' }}
+                      </span>
+                    </button>
+
+                    <mat-checkbox
+                      class="permission-tree__checkbox"
+                      [checked]="isResourceFullySelected(resource)"
+                      [indeterminate]="isResourcePartiallySelected(resource)"
+                      (change)="toggleResource(resource, $event.checked)"
+                    >
+                      <span class="permission-tree__resource-title">{{ resource.resourceName }}</span>
+                    </mat-checkbox>
+
+                    <div class="permission-tree__meta">
+                      <span>{{ getSelectedResourcePermissionCount(resource) }}/{{ resource.permissions.length }} selected</span>
+                    </div>
+
+                    <button
+                      mat-icon-button
+                      type="button"
+                      class="permission-tree__info"
+                      [matTooltip]="getResourceTooltip(resource)"
+                      matTooltipPosition="above"
+                      aria-label="Resource details"
+                    >
+                      <span class="material-symbols-outlined">info</span>
+                    </button>
+                  </div>
+
+                  @if (isResourceExpanded(resource)) {
+                    <div class="permission-tree__resource-actions">
+                      @for (permission of resource.permissions; track permission.code) {
+                        <div class="permission-tree__leaf">
+                          <mat-checkbox
+                            class="permission-tree__leaf-check"
+                            [checked]="isPermissionSelected(permission.code)"
+                            (change)="togglePermission(permission.code, $event.checked)"
+                          >
+                            <span class="permission-tree__leaf-name">{{ getPermissionActionName(permission) }}</span>
+                          </mat-checkbox>
+
+                          <div class="permission-tree__leaf-meta">
+                            <span class="permission-tree__leaf-action">{{ permission.code }}</span>
+                            <button
+                              mat-icon-button
+                              type="button"
+                              [matTooltip]="getPermissionTooltip(permission)"
+                              matTooltipPosition="left"
+                              aria-label="Permission details"
+                            >
+                              <span class="material-symbols-outlined">info</span>
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                </section>
+              }
+            </div>
+          }
+        </section>
+      }
+    </div>
+
+    @if (permissionSelectionInvalid()) {
+      <p class="role-drawer__error">Select at least one permission before saving the role.</p>
+    }
+  </form>
+</section>

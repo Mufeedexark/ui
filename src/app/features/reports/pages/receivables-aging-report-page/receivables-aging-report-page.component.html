@@ -1,0 +1,162 @@
+<section class="report-page">
+  <app-page-header
+    eyebrow="Finance report"
+    title="Receivables Aging"
+    description="Review outstanding balances by age so finance and management can prioritize collection action."
+  >
+    <div page-actions class="report-page__actions">
+      <a mat-stroked-button routerLink="/reports">Back to reports</a>
+      <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+      @if (canExport) {
+        <button mat-stroked-button type="button" (click)="exportRows()" [disabled]="!hasResults()">Export CSV</button>
+      }
+    </div>
+  </app-page-header>
+
+  <div class="report-page__summary">
+    @for (card of summaryCards(); track card.label) {
+      <app-metric-card
+        [label]="card.label"
+        [value]="card.value"
+        [supportingText]="card.supportingText"
+        [accent]="card.accent"
+      />
+    }
+  </div>
+
+  <mat-card class="report-panel">
+    <div class="report-panel__filters">
+      <mat-form-field appearance="outline">
+        <mat-label>Search tenants</mat-label>
+        <input matInput [formControl]="searchControl" placeholder="Tenant or country" />
+      </mat-form-field>
+
+      <app-searchable-select
+        [formControl]="sortControl"
+        label="Sort by"
+        searchPlaceholder="Search sort options"
+        [options]="sortSelectOptions"
+      />
+
+      <app-searchable-select
+        [formControl]="pageSizeControl"
+        label="Page size"
+        searchPlaceholder="Search page sizes"
+        [options]="pageSizeOptions"
+      />
+
+      @if (canPersonalizeView) {
+        <div class="report-panel__settings">
+          <button
+            mat-icon-button
+            type="button"
+            class="report-panel__settings-button"
+            (click)="togglePreferenceDialog()"
+            matTooltip="Grid settings"
+            aria-label="Grid settings"
+          >
+            <span class="material-symbols-outlined">settings</span>
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="app-loading-slot" [class.app-loading-slot--active]="isLoading()" [attr.aria-hidden]="!isLoading()">
+      @if (isLoading()) {
+        <mat-progress-bar mode="indeterminate" />
+      }
+    </div>
+
+    @if (errorMessage()) {
+      <div class="report-panel__error">{{ errorMessage() }}</div>
+    }
+
+    @if (hasResults()) {
+      <div class="report-table">
+        <div class="report-table__inner">
+          <div
+            class="report-table__header report-table__row"
+            [style.--report-grid-template]="tableTemplateColumns()"
+            cdkDropList
+            cdkDropListOrientation="horizontal"
+            [cdkDropListData]="visibleColumns()"
+            (cdkDropListDropped)="reorderVisibleColumns($event)"
+          >
+            @for (column of visibleColumns(); track trackByColumn($index, column)) {
+              <div
+                class="report-table__header-cell"
+                cdkDrag
+                cdkDragLockAxis="x"
+                [class.report-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+              >
+                <button
+                  type="button"
+                  class="app-grid-sort-button report-table__header-label"
+                  [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                  [disabled]="!column.isSortable"
+                  (click)="sortByColumn(column, $event)"
+                  [attr.aria-label]="'Sort by ' + column.label"
+                >
+                  <span>{{ column.label }}</span>
+                  @if (isSortedColumn(column)) {
+                    <span class="material-symbols-outlined app-grid-sort-button__icon">
+                      {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                    </span>
+                  }
+                </button>
+                <span class="report-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                <button
+                  type="button"
+                  class="report-table__resize-handle"
+                  (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                  [attr.aria-label]="'Resize ' + column.label + ' column'"
+                ></button>
+              </div>
+            }
+          </div>
+
+          @for (row of rows(); track trackByRow($index, row)) {
+            <article class="report-table__row report-row" [style.--report-grid-template]="tableTemplateColumns()">
+              @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                <div class="report-cell" [style.min-width.px]="column.width ?? 120">
+                  <small class="report-cell__label">{{ column.label }}</small>
+                  <strong>{{ getColumnText(row, column.columnKey) }}</strong>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      </div>
+
+      <div class="report-panel__footer">
+        <span>{{ pageRangeLabel() }}</span>
+        <div class="report-panel__pager">
+          <button mat-stroked-button type="button" (click)="previousPage()">Previous</button>
+          <span>Page {{ pageNumber() }} of {{ totalPages() }}</span>
+          <button mat-flat-button type="button" (click)="nextPage()">Next</button>
+        </div>
+      </div>
+    } @else {
+      <div class="report-panel__empty">
+        <h3>No receivables found</h3>
+        <p>The current search does not match any tenant balances.</p>
+      </div>
+    }
+  </mat-card>
+
+  @if (isPreferenceDialogOpen()) {
+    <div class="report-panel__settings-modal" (click)="closePreferenceDialog()">
+      <div class="report-panel__settings-modal-surface" (click)="$event.stopPropagation()">
+        <app-screen-grid-preferences-dialog
+          [opened]="isPreferenceDialogOpen()"
+          [preference]="screenPreference()"
+          [defaultPreference]="defaultScreenPreference"
+          [sortOptions]="sortOptions"
+          [saving]="isPreferenceSaving()"
+          (save)="savePreferences($event)"
+          (cancel)="closePreferenceDialog()"
+        />
+      </div>
+    </div>
+  }
+</section>

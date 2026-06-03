@@ -1,0 +1,118 @@
+<section class="plan-drawer">
+  <div class="plan-drawer__header">
+    <div>
+      <p class="section-kicker">{{ mode() === 'create' ? 'New plan' : 'Edit plan' }}</p>
+      <h2>{{ mode() === 'create' ? 'Create commercial plan' : plan()?.planName }}</h2>
+      <p>Configure the billing cycle, pricing defaults, grace period, and country-specific overrides.</p>
+    </div>
+
+    <div class="plan-drawer__header-actions">
+      <button mat-stroked-button type="button" (click)="cancel.emit()">Cancel</button>
+      <button mat-flat-button type="submit" form="plan-form" [disabled]="submitting()">
+        {{ submitting() ? 'Saving...' : mode() === 'create' ? 'Create plan' : 'Save changes' }}
+      </button>
+    </div>
+  </div>
+
+  <mat-divider />
+
+  <div class="plan-drawer__body">
+    <form id="plan-form" [formGroup]="form" (ngSubmit)="submit()" class="plan-drawer__form">
+      <div class="plan-drawer__grid">
+        <app-searchable-select
+          label="Product"
+          [required]="true"
+          [options]="productSelectOptions()"
+          formControlName="productId"
+        />
+
+        <mat-form-field appearance="outline">
+          <mat-label>Plan name</mat-label>
+          <input matInput formControlName="planName" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Plan code</mat-label>
+          <input matInput formControlName="planCode" />
+        </mat-form-field>
+
+        <app-searchable-select
+          label="Billing cycle"
+          [required]="true"
+          [options]="billingCycleSelectOptions"
+          formControlName="billingCycle"
+        />
+
+        @if (form.controls.billingCycle.getRawValue() === 'Custom') {
+          <mat-form-field appearance="outline">
+            <mat-label>Billing cycle in months</mat-label>
+            <input matInput type="number" min="1" formControlName="billingCycleInMonths" />
+          </mat-form-field>
+        }
+
+        <mat-form-field appearance="outline">
+          <mat-label>Default price</mat-label>
+          <input matInput type="number" min="0" step="0.01" formControlName="defaultPrice" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Default currency</mat-label>
+          <input matInput formControlName="defaultCurrency" maxlength="3" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Grace period days</mat-label>
+          <input matInput type="number" min="0" formControlName="gracePeriodDays" />
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="plan-drawer__full">
+          <mat-label>Description</mat-label>
+          <textarea matInput rows="4" formControlName="description"></textarea>
+        </mat-form-field>
+
+        <div class="plan-drawer__toggles plan-drawer__full">
+          <mat-slide-toggle formControlName="isActive">Plan is active</mat-slide-toggle>
+        </div>
+      </div>
+
+      <div class="pricing-section">
+        <div class="pricing-section__header">
+          <div>
+            <p class="section-kicker">Country pricing</p>
+            <h3>Optional price overrides</h3>
+            <p>Use these rows to override the default price for specific countries. Existing rows can be updated or marked inactive.</p>
+          </div>
+          <button mat-stroked-button type="button" (click)="addPricingRow()">Add price</button>
+        </div>
+
+        <div class="pricing-section__rows">
+          @for (row of pricingGroups; track $index) {
+            <div class="pricing-row" [formGroup]="row">
+              <app-searchable-select
+                label="Country"
+                [options]="countrySelectOptions()"
+                formControlName="countryId"
+              />
+
+              <mat-form-field appearance="outline">
+                <mat-label>Price</mat-label>
+                <input matInput type="number" min="0" step="0.01" formControlName="price" />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline">
+                <mat-label>Currency</mat-label>
+                <input matInput formControlName="currency" maxlength="3" />
+              </mat-form-field>
+
+              <mat-slide-toggle formControlName="isActive">Active</mat-slide-toggle>
+
+              @if (!row.get('persisted')?.value) {
+                <button mat-button type="button" (click)="removePricingRow($index)">Remove</button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    </form>
+  </div>
+</section>

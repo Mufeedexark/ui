@@ -1,0 +1,46 @@
+<section class="product-drawer">
+  <div class="product-drawer__header">
+    <div>
+      <p class="section-kicker">{{ mode() === 'create' ? 'New product' : 'Edit product' }}</p>
+      <h2>{{ mode() === 'create' ? 'Create catalog product' : product()?.productName }}</h2>
+      <p>Define the product identity, default currency, and availability used by plans and subscriptions.</p>
+    </div>
+
+    <div class="product-drawer__header-actions">
+      <button mat-stroked-button type="button" (click)="cancel.emit()">Cancel</button>
+      <button mat-flat-button type="submit" form="product-form" [disabled]="submitting()">
+        {{ submitting() ? 'Saving...' : mode() === 'create' ? 'Create product' : 'Save changes' }}
+      </button>
+    </div>
+  </div>
+
+  <mat-divider />
+
+  <form id="product-form" [formGroup]="form" (ngSubmit)="submit()" class="product-drawer__form">
+    <div class="product-drawer__grid">
+      <mat-form-field appearance="outline">
+        <mat-label>Product name</mat-label>
+        <input matInput formControlName="productName" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Product code</mat-label>
+        <input matInput formControlName="productCode" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Default currency</mat-label>
+        <input matInput formControlName="defaultCurrency" maxlength="3" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="product-drawer__full">
+        <mat-label>Description</mat-label>
+        <textarea matInput rows="5" formControlName="description"></textarea>
+      </mat-form-field>
+
+      <div class="product-drawer__toggle product-drawer__full">
+        <mat-slide-toggle formControlName="isActive">Product is active</mat-slide-toggle>
+      </div>
+    </div>
+  </form>
+</section>

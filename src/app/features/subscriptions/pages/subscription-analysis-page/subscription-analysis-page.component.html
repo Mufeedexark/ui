@@ -1,0 +1,426 @@
+<section class="analysis-page">
+  <app-page-header
+    eyebrow="Subscription 360"
+    title="Subscription Analysis"
+    description="Select one subscription and inspect its payments, support footprint, lifecycle posture, and the full operational timeline."
+  >
+    <div page-actions class="analysis-page__header-actions">
+      <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+      @if (hasSelection()) {
+        <button mat-flat-button type="button" (click)="openSubscriptionWorkspace()">Open subscription</button>
+      }
+    </div>
+  </app-page-header>
+
+  <div class="analysis-layout">
+    <mat-card class="analysis-selector">
+      <div class="analysis-selector__header">
+        <div>
+          <p class="section-kicker">Selector</p>
+          <h2>Find a subscription</h2>
+          <p>Use direct search or filter by tenant, product, and plan.</p>
+        </div>
+        <button mat-stroked-button type="button" (click)="clearFilters()">Clear</button>
+      </div>
+
+      <div class="analysis-selector__filters">
+        <mat-form-field appearance="outline">
+          <mat-label>Search</mat-label>
+          <input
+            matInput
+            [formControl]="searchControl"
+            placeholder="Tenant, product, plan, instance key, or subscription key"
+          />
+        </mat-form-field>
+
+        <app-searchable-select
+          [formControl]="tenantIdControl"
+          label="Tenant"
+          searchPlaceholder="Search tenants"
+          [options]="tenantOptions()"
+        />
+
+        <app-searchable-select
+          [formControl]="productIdControl"
+          label="Product"
+          searchPlaceholder="Search products"
+          [options]="productOptions()"
+        />
+
+        <app-searchable-select
+          [formControl]="planIdControl"
+          label="Plan"
+          searchPlaceholder="Search plans"
+          [options]="planOptions()"
+        />
+      </div>
+
+      <div class="app-loading-slot" [class.app-loading-slot--active]="isSelectorLoading()" [attr.aria-hidden]="!isSelectorLoading()">
+        @if (isSelectorLoading()) {
+          <mat-progress-bar mode="indeterminate" />
+        }
+      </div>
+
+      @if (selectorErrorMessage()) {
+        <div class="analysis-selector__error">{{ selectorErrorMessage() }}</div>
+      }
+
+      <div class="analysis-selector__summary">
+        <span>{{ candidateTotalCount() }} matching subscription(s)</span>
+        @if (candidateTotalCount() > candidates().length) {
+          <span>Showing the first {{ candidates().length }}. Refine filters for a smaller set.</span>
+        }
+      </div>
+
+      <div class="analysis-selector__list">
+        @for (candidate of candidates(); track candidate.id) {
+          <button
+            type="button"
+            class="analysis-selector__item"
+            [class.analysis-selector__item--active]="selectedSubscriptionId() === candidate.id"
+            (click)="selectCandidate(candidate)"
+          >
+            <div class="analysis-selector__item-top">
+              <strong>{{ candidate.tenantName }}</strong>
+              <span class="analysis-pill" [ngClass]="resolveToneClass(candidate.status === 'Active' ? 'success' : candidate.status === 'Cancelled' ? 'danger' : 'warning')">
+                {{ formatCodeLabel(candidate.status) }}
+              </span>
+            </div>
+            <span class="analysis-selector__item-line">
+              {{ candidate.productName }} / {{ candidate.planName }}
+            </span>
+            <span class="analysis-selector__item-line">
+              {{ candidate.instanceKey }} • {{ formatCommercialModel(candidate.commercialModel) }}
+            </span>
+            <div class="analysis-selector__item-meta">
+              <span>{{ formatCompactAmount(candidate.agreedAmount, candidate.currency) }}</span>
+              <span>{{ formatCodeLabel(candidate.supportCoverageMode) }}</span>
+            </div>
+          </button>
+        } @empty {
+          <div class="analysis-selector__empty">
+            <span class="material-symbols-outlined">monitoring</span>
+            <h3>No subscriptions found</h3>
+            <p>Adjust the filters or search by tenant, plan, or instance key.</p>
+          </div>
+        }
+      </div>
+    </mat-card>
+
+    <div class="analysis-canvas">
+      <div class="app-loading-slot" [class.app-loading-slot--active]="isAnalysisLoading()" [attr.aria-hidden]="!isAnalysisLoading()">
+        @if (isAnalysisLoading()) {
+          <mat-progress-bar mode="indeterminate" />
+        }
+      </div>
+
+      @if (analysisErrorMessage()) {
+        <mat-card class="analysis-error">{{ analysisErrorMessage() }}</mat-card>
+      }
+
+      @if (analysis(); as currentAnalysis) {
+        <mat-card class="analysis-hero">
+          <div class="analysis-hero__identity">
+            <p class="section-kicker">Executive snapshot</p>
+            <h2>{{ currentAnalysis.subscription.tenantName }}</h2>
+            <p>{{ currentAnalysis.subscription.productName }} / {{ currentAnalysis.subscription.planName }} / {{ currentAnalysis.subscription.instanceKey }}</p>
+            <div class="analysis-hero__badges">
+              <span
+                class="analysis-pill"
+                [ngClass]="resolveToneClass(currentAnalysis.subscription.status === 'Active' ? 'success' : currentAnalysis.subscription.status === 'Cancelled' ? 'danger' : 'warning')"
+                [matTooltip]="getSubscriptionStatusHint(currentAnalysis.subscription.status)"
+                matTooltipPosition="above"
+              >
+                {{ formatCodeLabel(currentAnalysis.subscription.status) }}
+              </span>
+              <span
+                class="analysis-pill analysis-pill--neutral"
+                [matTooltip]="getCommercialModelHint(currentAnalysis.subscription.commercialModel)"
+                matTooltipPosition="above"
+              >
+                {{ formatCommercialModel(currentAnalysis.subscription.commercialModel) }}
+              </span>
+              <span
+                class="analysis-pill"
+                [ngClass]="resolveToneClass(getSupportBadgeTone(currentAnalysis.supportCoverageStatus, currentAnalysis.subscription.supportCoverageMode))"
+                [matTooltip]="getSupportBadgeHint(currentAnalysis.supportCoverageStatus, currentAnalysis.subscription.supportCoverageMode)"
+                matTooltipPosition="above"
+              >
+                {{ getSupportBadgeLabel(currentAnalysis.supportCoverageStatus, currentAnalysis.subscription.supportCoverageMode) }}
+              </span>
+            </div>
+          </div>
+          <div class="analysis-hero__next-action">
+            <p class="section-kicker">Next action</p>
+            <h3>{{ currentAnalysis.nextAction }}</h3>
+            <dl>
+              <div>
+                <dt>Country</dt>
+                <dd>{{ currentAnalysis.tenantCountryName || 'Not set' }}</dd>
+              </div>
+              <div>
+                <dt>Support engineer</dt>
+                <dd>{{ currentAnalysis.supportEngineerName || 'Not assigned' }}</dd>
+              </div>
+              <div>
+                <dt>Sales manager</dt>
+                <dd>{{ currentAnalysis.salesAccountManagerName || 'Not assigned' }}</dd>
+              </div>
+              <div>
+                <dt>Coverage valid until</dt>
+                <dd>{{ formatDateOnly(currentAnalysis.supportCoverageValidUntil) }}</dd>
+              </div>
+            </dl>
+          </div>
+        </mat-card>
+
+        <div class="analysis-summary">
+          <mat-card class="analysis-summary__card">
+            <p class="section-kicker">Collections</p>
+            <h3>{{ formatCurrencySummary(currentAnalysis.commercial.totalCollectedByCurrency) }}</h3>
+            <p>{{ currentAnalysis.commercial.paymentCount }} payment(s) recorded.</p>
+          </mat-card>
+
+          <mat-card class="analysis-summary__card">
+            <p class="section-kicker">Support footprint</p>
+            <h3>{{ currentAnalysis.support.totalTicketCount }}</h3>
+            <p>{{ currentAnalysis.support.openTicketCount }} open ticket(s), {{ currentAnalysis.support.waitingForPaymentTicketCount }} waiting for payment.</p>
+          </mat-card>
+
+          <mat-card class="analysis-summary__card">
+            <p class="section-kicker">Outstanding</p>
+            <h3>{{ formatCompactAmount(currentAnalysis.commercial.outstandingPlanChargeAmount + currentAnalysis.commercial.outstandingSetupAmount, currentAnalysis.subscription.currency) }}</h3>
+            <p>{{ currentAnalysis.commercial.nextCommercialAction }}</p>
+          </mat-card>
+
+          <mat-card class="analysis-summary__card">
+            <p class="section-kicker">Support economics</p>
+            <h3>{{ formatCompactAmount(currentAnalysis.support.collectedSupportChargeAmount + currentAnalysis.support.pendingSupportChargeAmount, currentAnalysis.subscription.currency) }}</h3>
+            <p>{{ currentAnalysis.support.upsellMessage }}</p>
+          </mat-card>
+        </div>
+
+        <mat-card class="analysis-insights">
+          <div class="analysis-insights__header">
+            <div>
+              <p class="section-kicker">Insights</p>
+              <h3>What the platform sees</h3>
+            </div>
+          </div>
+
+          <div class="analysis-insights__grid">
+            @for (insight of currentAnalysis.insights; track insight.title + insight.category) {
+              <article class="analysis-insight">
+                <span class="analysis-pill" [ngClass]="resolveToneClass(insight.tone)">{{ insight.category }}</span>
+                <h4>{{ insight.title }}</h4>
+                <p>{{ insight.message }}</p>
+              </article>
+            }
+          </div>
+        </mat-card>
+
+        <div class="analysis-charts">
+          <mat-card class="analysis-chart">
+            <div class="analysis-chart__header">
+              <div>
+                <p class="section-kicker">Collections mix</p>
+                <h3>Payment purpose breakdown</h3>
+              </div>
+            </div>
+
+            <div class="analysis-purpose-list">
+              @for (item of currentAnalysis.paymentPurposeBreakdown; track item.purpose + item.currency) {
+                <div class="analysis-purpose-row">
+                  <div class="analysis-purpose-row__labels">
+                    <strong>{{ item.purpose }}</strong>
+                    <span>{{ item.count }} payment(s) • {{ getPurposeShare(item) }}%</span>
+                  </div>
+                  <div class="analysis-purpose-row__bar">
+                    <span class="analysis-purpose-row__fill" [style.width]="getPurposeWidth(item)"></span>
+                  </div>
+                  <span class="analysis-purpose-row__amount">{{ formatCompactAmount(item.amount, item.currency) }}</span>
+                </div>
+              } @empty {
+                <p class="analysis-chart__empty">No payment history is recorded for this subscription yet.</p>
+              }
+            </div>
+          </mat-card>
+
+          <mat-card class="analysis-chart">
+            <div class="analysis-chart__header">
+              <div>
+                <p class="section-kicker">Activity pulse</p>
+                <h3>Payments vs support by month</h3>
+              </div>
+            </div>
+
+            <div class="analysis-chart__legend" aria-label="Chart legend">
+              <span class="analysis-chart__legend-item">
+                <span class="analysis-chart__legend-swatch analysis-chart__legend-swatch--payments"></span>
+                Payments
+              </span>
+              <span class="analysis-chart__legend-item">
+                <span class="analysis-chart__legend-swatch analysis-chart__legend-swatch--tickets"></span>
+                Support tickets
+              </span>
+            </div>
+
+            <div class="analysis-activity-chart">
+              @for (month of currentAnalysis.monthlyActivity; track month.monthLabel) {
+                <div class="analysis-activity-chart__month">
+                  <div class="analysis-activity-chart__bars">
+                    <span
+                      class="analysis-activity-chart__bar analysis-activity-chart__bar--payments"
+                      [style.height]="getActivityHeight(month.paymentCount)"
+                      [attr.aria-label]="month.paymentCount + ' payment events'"
+                    ></span>
+                    <span
+                      class="analysis-activity-chart__bar analysis-activity-chart__bar--tickets"
+                      [style.height]="getActivityHeight(month.supportTicketCount)"
+                      [attr.aria-label]="month.supportTicketCount + ' support tickets'"
+                    ></span>
+                  </div>
+                  <strong>{{ month.monthLabel }}</strong>
+                  <span>{{ month.paymentCount }} / {{ month.supportTicketCount }}</span>
+                </div>
+              }
+            </div>
+
+            @if (incidentComparison(); as comparison) {
+              <div class="analysis-incident-card">
+                <p class="section-kicker">AMC comparison</p>
+                <h4>{{ formatCompactAmount(comparison.incidentExposure, comparison.currency) }} incident exposure</h4>
+                <p>
+                  AMC benchmark:
+                  {{ comparison.amcAmount > 0 ? formatCompactAmount(comparison.amcAmount, comparison.currency) : 'Not configured' }}
+                </p>
+              </div>
+            }
+          </mat-card>
+        </div>
+
+        <div class="analysis-detail-grid">
+          <mat-card class="analysis-detail-card">
+            <div class="analysis-detail-card__header">
+              <div>
+                <p class="section-kicker">Commercial detail</p>
+                <h3>Payments</h3>
+              </div>
+              <span>{{ currentAnalysis.payments.length }} row(s)</span>
+            </div>
+
+            <div class="analysis-table">
+              <div class="analysis-table__header analysis-table__row analysis-table__row--payments">
+                <span>Purpose</span>
+                <span>Amount</span>
+                <span>Date</span>
+                <span>Mode</span>
+                <span>Reference</span>
+                <span>Status</span>
+              </div>
+
+              @for (payment of currentAnalysis.payments; track payment.id) {
+                <div class="analysis-table__row analysis-table__row--payments">
+                  <span>{{ formatCodeLabel(payment.paymentPurpose) }}</span>
+                  <span>{{ formatCompactAmount(payment.amount, payment.currency) }}</span>
+                  <span>{{ formatDateTime(payment.paymentDateUtc) }}</span>
+                  <span>{{ formatCodeLabel(payment.paymentMode) }}</span>
+                  <span>{{ payment.referenceNumber || 'Not provided' }}</span>
+                  <span class="analysis-pill" [ngClass]="resolveToneClass(payment.status === 'Confirmed' ? 'success' : payment.status === 'Rejected' ? 'danger' : 'warning')">
+                    {{ formatCodeLabel(payment.status) }}
+                  </span>
+                </div>
+              } @empty {
+                <p class="analysis-detail-card__empty">No payments are recorded for this subscription yet.</p>
+              }
+            </div>
+          </mat-card>
+
+          <mat-card class="analysis-detail-card">
+            <div class="analysis-detail-card__header">
+              <div>
+                <p class="section-kicker">Support detail</p>
+                <h3>Tickets</h3>
+              </div>
+              <span>{{ currentAnalysis.supportTickets.length }} row(s)</span>
+            </div>
+
+            <div class="analysis-table">
+              <div class="analysis-table__header analysis-table__row analysis-table__row--tickets">
+                <span>Ticket</span>
+                <span>Coverage</span>
+                <span>Charge</span>
+                <span>Owner</span>
+                <span>Status</span>
+                <span>Created</span>
+              </div>
+
+              @for (ticket of currentAnalysis.supportTickets; track ticket.id) {
+                <div class="analysis-table__row analysis-table__row--tickets">
+                  <div class="analysis-table__stack">
+                    <strong>{{ ticket.ticketNumber }}</strong>
+                    <span>{{ ticket.title }}</span>
+                  </div>
+                  <span>{{ formatCodeLabel(ticket.coverageStatus) }}</span>
+                  <span>{{ ticket.isChargeable ? formatCompactAmount(ticket.chargeAmount, ticket.currency) : 'Free' }}</span>
+                  <span>{{ ticket.assignedToUserName || 'Unassigned' }}</span>
+                  <span class="analysis-pill" [ngClass]="resolveToneClass(ticket.status === 'Closed' || ticket.status === 'Resolved' ? 'success' : ticket.status === 'Cancelled' ? 'danger' : ticket.status === 'WaitingForPayment' ? 'warning' : 'info')">
+                    {{ formatCodeLabel(ticket.status) }}
+                  </span>
+                  <span>{{ formatDateTime(ticket.createdAtUtc) }}</span>
+                </div>
+              } @empty {
+                <p class="analysis-detail-card__empty">No support tickets are linked to this subscription yet.</p>
+              }
+            </div>
+          </mat-card>
+        </div>
+
+        <mat-card class="analysis-timeline">
+          <div class="analysis-timeline__header">
+            <div>
+              <p class="section-kicker">Timeline</p>
+              <h3>Everything that happened around this subscription</h3>
+            </div>
+            <div class="analysis-timeline__header-meta">
+              <span>{{ currentAnalysis.timeline.length }} event(s)</span>
+              <small>Scroll inside this panel for full history.</small>
+            </div>
+          </div>
+
+          <div class="analysis-timeline__list">
+            @for (event of currentAnalysis.timeline; track event.occurredAtUtc + event.title + event.referenceLabel) {
+              <article class="analysis-timeline__item">
+                <span class="analysis-timeline__dot" [ngClass]="resolveToneClass(event.tone)"></span>
+                <div class="analysis-timeline__content">
+                  <div class="analysis-timeline__top">
+                    <div>
+                      <span class="analysis-pill" [ngClass]="resolveToneClass(event.tone)">{{ formatCodeLabel(event.eventType) }}</span>
+                      <h4>{{ event.title }}</h4>
+                    </div>
+                    <time>{{ formatDateTime(event.occurredAtUtc) }}</time>
+                  </div>
+                  <p>{{ event.description }}</p>
+                  <div class="analysis-timeline__meta">
+                    <span>{{ event.actor || 'System' }}</span>
+                    @if (event.referenceLabel) {
+                      <span>{{ event.referenceLabel }}</span>
+                    }
+                  </div>
+                </div>
+              </article>
+            } @empty {
+              <p class="analysis-timeline__empty">No timeline events are available for this subscription yet.</p>
+            }
+          </div>
+        </mat-card>
+      } @else {
+        <mat-card class="analysis-empty">
+          <span class="material-symbols-outlined">monitoring</span>
+          <h3>Select a subscription to start the analysis</h3>
+          <p>The right side will show payments, support usage, generated insights, and the full activity timeline.</p>
+        </mat-card>
+      }
+    </div>
+  </div>
+</section>

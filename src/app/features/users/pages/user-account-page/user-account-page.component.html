@@ -1,0 +1,318 @@
+<section class="user-page">
+      <app-page-header
+        eyebrow="Identity and access"
+        title="Account and users"
+        description="Review your current admin identity, keep your password healthy, and manage internal users with the same compact grid controls used across the platform."
+      >
+        <div page-actions class="user-page__header-actions">
+          @if (facade.canViewUsers()) {
+            <button mat-stroked-button type="button" (click)="refreshUsers()">Refresh users</button>
+            <button mat-stroked-button type="button" (click)="exportUsers()" [disabled]="!hasUserResults()">Export CSV</button>
+          }
+          @if (facade.canCreateUsers()) {
+            <button mat-flat-button type="button" (click)="openRegisterDrawer()">Create admin user</button>
+          }
+          <button mat-flat-button type="button" (click)="signOut()">Sign out</button>
+        </div>
+      </app-page-header>
+
+      <div class="user-page__summary">
+        <mat-card class="user-summary">
+          <p class="section-kicker">Current role</p>
+          <h2>{{ facade.currentUser()?.role || 'Unknown' }}</h2>
+          <p>Access level tied to the current session.</p>
+        </mat-card>
+
+        <mat-card class="user-summary">
+          <p class="section-kicker">User name</p>
+          <h2>{{ facade.currentUser()?.userName || 'Unknown' }}</h2>
+          <p>Primary internal sign-in handle.</p>
+        </mat-card>
+
+        <mat-card class="user-summary">
+          <p class="section-kicker">Email</p>
+          <h2>{{ facade.currentUser()?.email || 'Unknown' }}</h2>
+          <p>Notification and recovery address on file.</p>
+        </mat-card>
+
+        <mat-card class="user-summary">
+          <p class="section-kicker">Last login</p>
+          <h2>
+            @if (facade.currentUser()?.lastLoginAtUtc) {
+              {{ facade.currentUser()?.lastLoginAtUtc | date: 'mediumDate' }}
+            } @else {
+              First session
+            }
+          </h2>
+          <p>Most recent successful login for this account.</p>
+        </mat-card>
+      </div>
+
+      <div class="user-page__grid">
+        <mat-card class="profile-card">
+          <p class="section-kicker">Profile</p>
+          <div class="profile-card__identity">
+            <div>
+              <h2>{{ facade.displayName() }}</h2>
+              <p>{{ facade.currentUser()?.email }}</p>
+            </div>
+            <span class="role-chip" [ngClass]="getRoleTone(facade.currentUser()?.role)">
+              {{ facade.currentUser()?.role }}
+            </span>
+          </div>
+
+          <div class="profile-card__details">
+            <div>
+              <strong>User ID</strong>
+              <span>{{ facade.currentUser()?.userPublicId }}</span>
+            </div>
+            <div>
+              <strong>Account status</strong>
+              <span>{{ facade.currentUser()?.isActive ? 'Active' : 'Inactive' }}</span>
+            </div>
+            <div>
+              <strong>Last login</strong>
+              <span>
+                @if (facade.currentUser()?.lastLoginAtUtc) {
+                  {{ facade.currentUser()?.lastLoginAtUtc | date: 'medium' }}
+                } @else {
+                  No prior login recorded
+                }
+              </span>
+            </div>
+          </div>
+
+          @if (facade.canManageUsers()) {
+            <div class="profile-card__note">
+              <strong>Delegated access</strong>
+              <span>Permissions assigned through your role determine whether you can create users, re-role them, or change their activation status.</span>
+            </div>
+          } @else {
+            <div class="profile-card__note">
+              <strong>Role-managed access</strong>
+              <span>You can still manage your own password here even when user administration permissions are not assigned.</span>
+            </div>
+          }
+        </mat-card>
+
+        <mat-card class="security-card">
+          <p class="section-kicker">Password security</p>
+          <h2>Change password</h2>
+          <p>Use a strong password unique to this platform. For best security, sign out and sign back in after making changes.</p>
+
+          <form [formGroup]="changePasswordForm" (ngSubmit)="submitChangePassword()" class="security-card__form">
+            <mat-form-field appearance="outline">
+              <mat-label>Current password</mat-label>
+              <input matInput type="password" formControlName="currentPassword" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>New password</mat-label>
+              <input matInput type="password" formControlName="newPassword" />
+            </mat-form-field>
+
+            <mat-form-field appearance="outline">
+              <mat-label>Confirm new password</mat-label>
+              <input matInput type="password" formControlName="confirmPassword" />
+              @if (changePasswordForm.controls.confirmPassword.errors?.['mismatch']) {
+                <mat-error>Passwords must match.</mat-error>
+              }
+            </mat-form-field>
+
+            <div class="security-card__actions">
+              <button mat-flat-button type="submit" [disabled]="facade.isChangingPassword()">
+                {{ facade.isChangingPassword() ? 'Updating...' : 'Update password' }}
+              </button>
+            </div>
+          </form>
+        </mat-card>
+      </div>
+
+      @if (facade.canViewUsers()) {
+        <mat-card class="user-admin-card">
+          <div class="user-admin-card__header">
+            <div>
+              <p class="section-kicker">Internal user administration</p>
+              <h2>Manage internal users</h2>
+              <p>Search users, personalize the columns you care about, and adjust roles or activation from the same compact grid.</p>
+            </div>
+          </div>
+
+          <div class="user-admin-card__filters">
+            <mat-form-field appearance="outline">
+              <mat-label>Search users</mat-label>
+              <input matInput [formControl]="searchControl" placeholder="Name, user name, email, or role" />
+            </mat-form-field>
+
+            <app-searchable-select
+              [formControl]="sortControl"
+              label="Sort by"
+              searchPlaceholder="Search sort options"
+              [options]="sortSelectOptions"
+            />
+
+            <app-searchable-select
+              [formControl]="pageSizeControl"
+              label="Page size"
+              searchPlaceholder="Search page sizes"
+              [options]="pageSizeOptions"
+            />
+
+            @if (canPersonalizeView) {
+              <div class="user-admin-card__settings">
+                <button
+                  mat-icon-button
+                  type="button"
+                  class="user-admin-card__settings-button"
+                  (click)="togglePreferenceDialog()"
+                  matTooltip="Grid settings"
+                  aria-label="Grid settings"
+                >
+                  <span class="material-symbols-outlined">settings</span>
+                </button>
+              </div>
+            }
+          </div>
+
+          <div
+            class="app-loading-slot"
+            [class.app-loading-slot--active]="facade.isLoadingUsers()"
+            [attr.aria-hidden]="!facade.isLoadingUsers()"
+          >
+            @if (facade.isLoadingUsers()) {
+              <mat-progress-bar mode="indeterminate" />
+            }
+          </div>
+
+          @if (hasUserResults()) {
+            <div class="user-table">
+              <div class="user-table__inner">
+                <div
+                  class="user-table__header user-table__row"
+                  [style.--user-grid-template]="tableTemplateColumns()"
+                  cdkDropList
+                  cdkDropListOrientation="horizontal"
+                  [cdkDropListData]="visibleColumns()"
+                  (cdkDropListDropped)="reorderVisibleColumns($event)"
+                >
+                  @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                    <div
+                      class="user-table__header-cell"
+                      cdkDrag
+                      cdkDragLockAxis="x"
+                      [class.user-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+                    >
+                    <button
+                      type="button"
+                      class="app-grid-sort-button user-table__header-label"
+                      [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                      [disabled]="!column.isSortable"
+                      (click)="sortByColumn(column, $event)"
+                      [attr.aria-label]="'Sort by ' + column.label"
+                    >
+                      <span>{{ column.label }}</span>
+                      @if (isSortedColumn(column)) {
+                        <span class="material-symbols-outlined app-grid-sort-button__icon">
+                          {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                        </span>
+                      }
+                    </button>
+                    <span class="user-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                      <button
+                        type="button"
+                        class="user-table__resize-handle"
+                        (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                        [attr.aria-label]="'Resize ' + column.label + ' column'"
+                      ></button>
+                    </div>
+                  }
+                  <span class="user-table__actions-header">Actions</span>
+                </div>
+
+                @for (user of facade.users(); track trackByUser($index, user)) {
+                  <article class="user-table__row user-row" [style.--user-grid-template]="tableTemplateColumns()">
+                    @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                      <div class="user-cell" [style.min-width.px]="column.width ?? 120">
+                        <small class="user-cell__label">{{ column.label }}</small>
+                        @if (isStatusColumn(column.columnKey)) {
+                          <span class="status-pill" [class.status-pill--inactive]="!user.isActive">
+                            {{ getColumnText(user, column.columnKey) }}
+                          </span>
+                        } @else {
+                          <strong>{{ getColumnText(user, column.columnKey) }}</strong>
+                        }
+                      </div>
+                    }
+
+                    <div class="user-row__actions">
+                      <app-searchable-select
+                        [ngModel]="user.roleId"
+                        [ngModelOptions]="{ standalone: true }"
+                        label="Role"
+                        searchPlaceholder="Search roles"
+                        [disabled]="!facade.canManageUserRoles() || facade.roleSavingUserId() === user.id || facade.isCurrentUser(user.id)"
+                        [options]="roleSelectOptions()"
+                        (ngModelChange)="updateUserRole(user, $any($event))"
+                      />
+
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="user-row__action-button"
+                        [disabled]="!facade.canManageUserStatus() || facade.statusSavingUserId() === user.id || facade.isCurrentUser(user.id)"
+                        (click)="toggleUserStatus(user)"
+                        [matTooltip]="user.isActive ? 'Deactivate user' : 'Activate user'"
+                        [attr.aria-label]="user.isActive ? 'Deactivate user' : 'Activate user'"
+                      >
+                        <span class="material-symbols-outlined">
+                          {{ user.isActive ? 'person_off' : 'person_check' }}
+                        </span>
+                      </button>
+                    </div>
+                  </article>
+                }
+              </div>
+            </div>
+
+            <div class="user-admin-card__footer">
+              <span>{{ pageRangeLabel() }}</span>
+              <div class="user-admin-card__pager">
+                <button mat-stroked-button type="button" (click)="previousPage()">Previous</button>
+                <span>Page {{ facade.pageNumber() }} of {{ facade.totalPages() }}</span>
+                <button mat-flat-button type="button" (click)="nextPage()">Next</button>
+              </div>
+            </div>
+          } @else {
+            <div class="user-admin-card__empty">
+              <h3>No internal users found</h3>
+              <p>Create the first additional admin user to delegate platform operations.</p>
+            </div>
+          }
+        </mat-card>
+      }
+    </section>
+
+    @if (isPreferenceDialogOpen()) {
+      <div class="user-admin-card__settings-modal" (click)="closePreferenceDialog()">
+        <div class="user-admin-card__settings-modal-surface" (click)="$event.stopPropagation()">
+          <app-screen-grid-preferences-dialog
+            [opened]="isPreferenceDialogOpen()"
+            [preference]="screenPreference()"
+            [defaultPreference]="defaultScreenPreference"
+            [sortOptions]="sortOptions"
+            [saving]="isPreferenceSaving()"
+            (save)="savePreferences($event)"
+            (cancel)="closePreferenceDialog()"
+          />
+        </div>
+      </div>
+    }
+@if (facade.isRegisterDrawerOpen()) {
+  <app-register-admin-user-drawer
+    [opened]="facade.isRegisterDrawerOpen()"
+    [submitting]="facade.isRegistering()"
+    [roleOptions]="facade.roleOptions()"
+    (save)="saveAdminUser($event)"
+    (cancel)="closeRegisterDrawer()"
+  />
+}

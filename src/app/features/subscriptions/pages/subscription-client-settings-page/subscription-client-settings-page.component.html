@@ -1,0 +1,268 @@
+<section class="client-settings-page">
+  <app-page-header
+    eyebrow="Validation setup"
+    title="Client Configuration File Generator"
+    description="Select a subscription, provide the active secret, and generate the encrypted client configuration file used by external client applications."
+  />
+
+  <div class="client-settings-layout">
+    <mat-card class="client-settings-selector">
+      <div class="client-settings-selector__header">
+        <div>
+          <p class="section-kicker">Subscription</p>
+          <h2>Choose the target subscription</h2>
+          <p>Search by tenant, product, plan, instance key, or subscription key.</p>
+        </div>
+        <button mat-stroked-button type="button" (click)="clearSearch()">Clear</button>
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Search subscriptions</mat-label>
+        <input
+          matInput
+          [formControl]="searchControl"
+          placeholder="Tenant, product, plan, instance key, or subscription key"
+        />
+      </mat-form-field>
+
+      <div class="app-loading-slot" [class.app-loading-slot--active]="isCandidateLoading()" [attr.aria-hidden]="!isCandidateLoading()">
+        @if (isCandidateLoading()) {
+          <mat-progress-bar mode="indeterminate" />
+        }
+      </div>
+
+      @if (candidateErrorMessage()) {
+        <div class="client-settings-selector__error">{{ candidateErrorMessage() }}</div>
+      }
+
+      <div class="client-settings-selector__list">
+        @for (subscription of candidates(); track subscription.id) {
+          <button
+            type="button"
+            class="client-settings-selector__item"
+            [class.client-settings-selector__item--active]="selectedSubscription()?.id === subscription.id"
+            (click)="selectSubscription(subscription)"
+          >
+            <span class="client-settings-selector__item-title">{{ subscription.tenantName }}</span>
+            <span class="client-settings-selector__item-meta">
+              {{ subscription.productName }} / {{ subscription.planName }} / {{ subscription.instanceKey }}
+            </span>
+            <span class="client-settings-selector__item-key">{{ subscription.subscriptionKey }}</span>
+          </button>
+        } @empty {
+          <div class="client-settings-selector__empty">No subscriptions matched the current search.</div>
+        }
+      </div>
+    </mat-card>
+
+    <div class="client-settings-workspace">
+      <mat-card class="client-settings-form-card">
+        <div class="client-settings-form-card__header">
+          <div>
+            <p class="section-kicker">Generator</p>
+            <h2>Prepare client configuration</h2>
+            <p>Use a pasted secret or issue a fresh one, then generate the encrypted configuration file content and registration snippet.</p>
+          </div>
+          @if (hasSelection()) {
+            <div class="client-settings-form-card__actions">
+              @if (canReissueSecret()) {
+                <button mat-stroked-button type="button" (click)="reissueSecret()" [disabled]="isReissuing() || isGenerating()">
+                  Reissue secret
+                </button>
+              }
+              <button mat-flat-button type="button" (click)="generate()" [disabled]="isGenerating() || isSubscriptionLoading()">
+                Generate
+              </button>
+            </div>
+          }
+        </div>
+
+        @if (isSubscriptionLoading()) {
+          <div class="app-loading-slot app-loading-slot--active">
+            <mat-progress-bar mode="indeterminate" />
+          </div>
+        }
+
+        @if (selectedSubscription(); as selected) {
+          <div class="client-settings-summary">
+            <div class="client-settings-summary__item">
+              <span class="label">Tenant</span>
+              <strong>{{ selected.tenantName }}</strong>
+            </div>
+            <div class="client-settings-summary__item">
+              <span class="label">Product / Plan</span>
+              <strong>{{ selected.productName }} / {{ selected.planName }}</strong>
+            </div>
+            <div class="client-settings-summary__item">
+              <span class="label">Instance key</span>
+              <strong>{{ selected.instanceKey }}</strong>
+            </div>
+            <div class="client-settings-summary__item client-settings-summary__item--wide">
+              <span class="label">Subscription key</span>
+              <strong>{{ selected.subscriptionKey }}</strong>
+            </div>
+          </div>
+
+          <form class="client-settings-form" [formGroup]="form" novalidate>
+            <div class="client-settings-form__grid">
+              <mat-form-field appearance="outline" class="client-settings-form__wide">
+                <mat-label>Subscription secret</mat-label>
+                <input
+                  matInput
+                  [type]="secretVisible() ? 'text' : 'password'"
+                  formControlName="subscriptionSecret"
+                  placeholder="Paste the active subscription secret, or issue a new one"
+                />
+                <button mat-icon-button matSuffix type="button" (click)="toggleSecretVisibility()">
+                  <mat-icon>{{ secretVisible() ? 'visibility_off' : 'visibility' }}</mat-icon>
+                </button>
+                <mat-hint>Protected secrets can be auto-loaded when available. You can also paste the active secret or issue a new one.</mat-hint>
+              </mat-form-field>
+
+              @if (storedSecretHint()) {
+                <div class="client-settings-form__hint client-settings-form__wide">
+                  {{ storedSecretHint() }}
+                </div>
+              }
+
+              <mat-form-field appearance="outline">
+                <mat-label>Mode</mat-label>
+                <mat-select formControlName="mode">
+                  <mat-option value="Api">API validation</mat-option>
+                  <mat-option value="UnixTimestamp">Unix timestamp</mat-option>
+                  <mat-option value="None">Bypass / none</mat-option>
+                </mat-select>
+              </mat-form-field>
+
+              <div class="client-settings-form__toggles">
+                <mat-slide-toggle formControlName="bypassEnabled">Bypass enabled</mat-slide-toggle>
+                <mat-slide-toggle formControlName="failClosed">Fail closed</mat-slide-toggle>
+              </div>
+
+              @if (selectedMode() === 'Api') {
+                <mat-form-field appearance="outline">
+                  <mat-label>Validation API base URL</mat-label>
+                  <input matInput formControlName="baseUrl" placeholder="https://localhost:7079" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Validation path</mat-label>
+                  <input matInput formControlName="validationPath" placeholder="api/v1/validation/subscriptions/secure" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="client-settings-form__wide">
+                  <mat-label>Encryption static value</mat-label>
+                  <input matInput formControlName="encryptionStaticValue" placeholder="Shared value used by API and client" />
+                  <mat-hint>This must match the manager API validation encryption static value.</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Allowed cache duration (minutes)</mat-label>
+                  <input matInput type="number" min="1" formControlName="allowedCacheDurationMinutes" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline">
+                  <mat-label>Denied cache duration (minutes)</mat-label>
+                  <input matInput type="number" min="1" formControlName="deniedCacheDurationMinutes" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="client-settings-form__wide">
+                  <mat-label>Excluded paths</mat-label>
+                  <textarea
+                    matInput
+                    rows="4"
+                    formControlName="excludedPathsText"
+                    placeholder="/health&#10;/openapi&#10;/swagger"
+                  ></textarea>
+                  <mat-hint>Use one path per line. Comma-separated values also work.</mat-hint>
+                </mat-form-field>
+              }
+
+              @if (selectedMode() === 'UnixTimestamp') {
+                <mat-form-field appearance="outline" class="client-settings-form__wide">
+                  <mat-label>Access end date</mat-label>
+                  <input matInput [matDatepicker]="accessEndPicker" formControlName="accessEndDate" placeholder="Select access end date" />
+                  <mat-datepicker-toggle matSuffix [for]="accessEndPicker"></mat-datepicker-toggle>
+                  <mat-datepicker #accessEndPicker></mat-datepicker>
+                  <mat-hint>A unix timestamp will be generated automatically from this date.</mat-hint>
+                </mat-form-field>
+              }
+            </div>
+          </form>
+        } @else {
+          <div class="client-settings-form-card__empty">
+            Select a subscription from the left side to start preparing the client configuration file.
+          </div>
+        }
+
+        @if (actionErrorMessage()) {
+          <div class="client-settings-form-card__error">{{ actionErrorMessage() }}</div>
+        }
+
+        @if (isGenerating()) {
+          <div class="app-loading-slot app-loading-slot--active">
+            <mat-progress-bar mode="indeterminate" />
+          </div>
+        }
+      </mat-card>
+
+      @if (generatedConfig(); as generated) {
+        <mat-card class="client-settings-output-card">
+          <div class="client-settings-output-card__header">
+            <div>
+              <p class="section-kicker">Output</p>
+              <h2>Ready to paste into the client app</h2>
+              <p>Generated {{ generated.generatedAtUtc | date:'medium' }}.</p>
+            </div>
+          </div>
+
+          <div class="client-settings-output-card__section">
+            <div class="client-settings-output-card__section-header">
+              <h3>Default file location</h3>
+            </div>
+            <mat-form-field appearance="outline" class="client-settings-output-card__field">
+              <mat-label>Client default path</mat-label>
+              <input matInput value="app_data/runtime-state.dat" readonly />
+              <mat-hint>The middleware looks here by default. Use <code>AppConfigPath</code> in appsettings.json only if you want to override this location.</mat-hint>
+            </mat-form-field>
+          </div>
+
+          <div class="client-settings-output-card__section">
+            <div class="client-settings-output-card__section-header">
+              <h3>Configuration file content</h3>
+              <button mat-stroked-button type="button" (click)="downloadConfigurationFile()">Download .dat</button>
+              <button mat-stroked-button type="button" (click)="copyText(generated.configurationFileContent, 'Configuration file content')">Copy</button>
+            </div>
+            <mat-form-field appearance="outline" class="client-settings-output-card__field">
+              <mat-label>runtime-state.dat</mat-label>
+              <textarea matInput rows="6" [value]="generated.configurationFileContent" readonly></textarea>
+            </mat-form-field>
+          </div>
+
+          <div class="client-settings-output-card__section">
+            <div class="client-settings-output-card__section-header">
+              <h3>Configuration protection key</h3>
+              <button mat-stroked-button type="button" (click)="copyText(generated.configurationProtectionKey, 'Configuration protection key')">Copy</button>
+            </div>
+            <mat-form-field appearance="outline" class="client-settings-output-card__field">
+              <mat-label>Protection key</mat-label>
+              <input matInput [value]="generated.configurationProtectionKey" readonly />
+              <mat-hint>This comes from system settings and must match the key used in the client app registration.</mat-hint>
+            </mat-form-field>
+          </div>
+
+          <div class="client-settings-output-card__section">
+            <div class="client-settings-output-card__section-header">
+              <h3>Program.cs registration snippet</h3>
+              <button mat-stroked-button type="button" (click)="copyText(generated.programRegistrationSnippet, 'Program.cs snippet')">Copy</button>
+            </div>
+            <mat-form-field appearance="outline" class="client-settings-output-card__field">
+              <mat-label>Program.cs</mat-label>
+              <textarea matInput rows="4" [value]="generated.programRegistrationSnippet" readonly></textarea>
+            </mat-form-field>
+          </div>
+        </mat-card>
+      }
+    </div>
+  </div>
+</section>

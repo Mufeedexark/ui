@@ -1,0 +1,237 @@
+<section class="tenant-page">
+      <app-page-header
+        eyebrow="Tenant administration"
+        title="Tenants"
+        description="Operate the organizations behind every subscription with a responsive list, column personalization, and a fast side-drawer editing flow."
+      >
+        <div page-actions class="tenant-page__header-actions">
+          <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+          <button mat-stroked-button type="button" (click)="exportTenants()" [disabled]="!hasResults()">Export CSV</button>
+          @if (canManageTenants) {
+            <button mat-flat-button type="button" (click)="openCreate()">Add tenant</button>
+          }
+        </div>
+      </app-page-header>
+
+      <div class="tenant-page__summary">
+        <mat-card class="tenant-summary">
+          <p class="section-kicker">Total footprint</p>
+          <h2>{{ facade.totalCount() }}</h2>
+          <p>Organizations currently matching the applied filters.</p>
+        </mat-card>
+
+        @for (status of facade.statusSummary(); track status.value) {
+          <mat-card class="tenant-summary">
+            <p class="section-kicker">{{ status.label }}</p>
+            <h2>{{ status.count }}</h2>
+            <p>Visible on the current page.</p>
+          </mat-card>
+        }
+      </div>
+
+      <mat-card class="tenant-panel">
+        <div class="tenant-panel__filters">
+          <mat-form-field appearance="outline">
+            <mat-label>Search tenants</mat-label>
+            <input
+              matInput
+              [formControl]="searchControl"
+              placeholder="Tenant, legal name, email, or contact"
+            />
+          </mat-form-field>
+
+          <app-searchable-select
+            [formControl]="sortControl"
+            label="Sort by"
+            searchPlaceholder="Search sort options"
+            [options]="sortSelectOptions"
+          />
+
+          <app-searchable-select
+            [formControl]="pageSizeControl"
+            label="Page size"
+            searchPlaceholder="Search page sizes"
+            [options]="pageSizeOptions"
+          />
+
+          @if (canPersonalizeView) {
+            <div class="tenant-panel__settings">
+              <button
+                mat-icon-button
+                type="button"
+                class="tenant-panel__settings-button"
+                (click)="togglePreferenceDialog()"
+                matTooltip="Grid settings"
+                aria-label="Grid settings"
+              >
+                <span class="material-symbols-outlined">settings</span>
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="app-loading-slot" [class.app-loading-slot--active]="facade.isLoading()" [attr.aria-hidden]="!facade.isLoading()">
+          @if (facade.isLoading()) {
+            <mat-progress-bar mode="indeterminate" />
+          }
+        </div>
+
+        @if (facade.errorMessage()) {
+          <div class="tenant-panel__error">{{ facade.errorMessage() }}</div>
+        }
+
+        @if (hasResults()) {
+          <div class="tenant-table">
+            <div class="tenant-table__inner">
+              <div
+                class="tenant-table__header tenant-table__row"
+                [style.--tenant-grid-template]="tableTemplateColumns()"
+                cdkDropList
+                cdkDropListOrientation="horizontal"
+                [cdkDropListData]="visibleColumns()"
+                (cdkDropListDropped)="reorderVisibleColumns($event)"
+              >
+                @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                  <div
+                    class="tenant-table__header-cell"
+                    cdkDrag
+                    cdkDragLockAxis="x"
+                    [class.tenant-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+                  >
+                    <button
+                      type="button"
+                      class="app-grid-sort-button tenant-table__header-label"
+                      [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                      [disabled]="!column.isSortable"
+                      (click)="sortByColumn(column, $event)"
+                      [attr.aria-label]="'Sort by ' + column.label"
+                    >
+                      <span>{{ column.label }}</span>
+                      @if (isSortedColumn(column)) {
+                        <span class="material-symbols-outlined app-grid-sort-button__icon">
+                          {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                        </span>
+                      }
+                    </button>
+                    <span class="tenant-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                    <button
+                      type="button"
+                      class="tenant-table__resize-handle"
+                      (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                      [attr.aria-label]="'Resize ' + column.label + ' column'"
+                    ></button>
+                  </div>
+                }
+                <span class="tenant-table__actions-header">Actions</span>
+              </div>
+
+              @for (tenant of facade.tenants(); track trackByTenant($index, tenant)) {
+                <article class="tenant-table__row tenant-row" [style.--tenant-grid-template]="tableTemplateColumns()">
+                  @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                    <div class="tenant-cell" [style.min-width.px]="column.width ?? 120">
+                      <small class="tenant-cell__label">{{ column.label }}</small>
+                      @if (isStatusColumn(column.columnKey)) {
+                        <span class="status-pill" [class]="'status-pill--' + getStatusTone(tenant.status)">
+                          {{ getColumnText(tenant, column.columnKey) }}
+                        </span>
+                      } @else {
+                        <span class="tenant-cell__value">{{ getColumnText(tenant, column.columnKey) }}</span>
+                      }
+                    </div>
+                  }
+
+                  <div class="tenant-row__actions">
+                    @if (canManageTenants) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="tenant-row__action-button"
+                        (click)="openEdit(tenant)"
+                        matTooltip="Edit tenant"
+                        aria-label="Edit tenant"
+                      >
+                        <span class="material-symbols-outlined">edit</span>
+                      </button>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="tenant-row__action-button"
+                        [matMenuTriggerFor]="statusMenu"
+                        matTooltip="Update tenant status"
+                        aria-label="Update tenant status"
+                      >
+                        <span class="material-symbols-outlined">published_with_changes</span>
+                      </button>
+                      <mat-menu #statusMenu="matMenu">
+                        @for (status of statusOptions; track status.value) {
+                          <button mat-menu-item type="button" (click)="updateTenantStatus(tenant, status.value)">
+                            {{ status.label }}
+                          </button>
+                        }
+                      </mat-menu>
+                    } @else {
+                      <span class="tenant-row__readonly" matTooltip="Read-only access" aria-label="Read-only access">
+                        <span class="material-symbols-outlined">visibility</span>
+                      </span>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          </div>
+
+          <div class="tenant-panel__footer">
+            <span>{{ pageRangeLabel() }}</span>
+            <div class="tenant-panel__pager">
+              <button mat-stroked-button type="button" (click)="previousPage()">Previous</button>
+              <span>Page {{ facade.pageNumber() }} of {{ facade.totalPages() }}</span>
+              <button mat-flat-button type="button" (click)="nextPage()">Next</button>
+            </div>
+          </div>
+        } @else {
+          <div class="tenant-panel__empty">
+            <span class="material-symbols-outlined">apartment</span>
+            <h3>No tenants match the current filter</h3>
+            <p>
+              @if (canManageTenants) {
+                Try adjusting the search term, or create the first tenant record to get started.
+              } @else {
+                Try adjusting the search term to review the tenant catalog.
+              }
+            </p>
+            @if (canManageTenants) {
+              <button mat-flat-button type="button" (click)="openCreate()">Create tenant</button>
+            }
+          </div>
+        }
+      </mat-card>
+
+      @if (isPreferenceDialogOpen()) {
+        <div class="tenant-panel__settings-modal" (click)="closePreferenceDialog()">
+          <div class="tenant-panel__settings-modal-surface" (click)="$event.stopPropagation()">
+            <app-screen-grid-preferences-dialog
+              [opened]="isPreferenceDialogOpen()"
+              [preference]="screenPreference()"
+              [defaultPreference]="defaultScreenPreference"
+              [sortOptions]="sortOptions"
+              [saving]="isPreferenceSaving()"
+              (save)="savePreferences($event)"
+              (cancel)="closePreferenceDialog()"
+            />
+          </div>
+        </div>
+      }
+    </section>
+
+@if (facade.isDrawerOpen()) {
+  <app-tenant-form-drawer
+    [opened]="facade.isDrawerOpen()"
+    [mode]="facade.drawerState().mode"
+    [tenant]="facade.drawerState().tenant"
+    [countries]="facade.countries()"
+    [assignmentUsers]="facade.assignmentUsers()"
+    [submitting]="facade.isSaving()"
+    (save)="saveTenant($event)"
+    (cancel)="closeDrawer()"
+  />
+}

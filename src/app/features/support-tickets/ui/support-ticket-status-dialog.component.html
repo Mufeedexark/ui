@@ -1,0 +1,84 @@
+<section class="ticket-status-dialog">
+  <header>
+    <span class="material-symbols-outlined">published_with_changes</span>
+    <div>
+      <p>Update ticket status</p>
+      <h2>{{ data.ticket.ticketNumber }}</h2>
+    </div>
+  </header>
+
+  <div class="ticket-status-dialog__summary">
+    <div>
+      <small>Current status</small>
+      <span>{{ currentStatusLabel }}</span>
+    </div>
+    <div>
+      <small>Tenant</small>
+      <span>{{ data.ticket.tenantName }}</span>
+    </div>
+  </div>
+
+  @if (isWaitingForPayment) {
+    <div class="ticket-status-dialog__message ticket-status-dialog__message--warning">
+      <div>
+        <strong>This ticket is waiting for payment.</strong>
+        <p>Only cancellation is allowed here until the payment is recorded.</p>
+      </div>
+      @if (canRecordPayment) {
+        <button mat-button type="button" (click)="recordPayment()">Record this payment</button>
+      }
+    </div>
+  }
+
+  @if (!hasAssignedEngineer) {
+    <div class="ticket-status-dialog__message">
+      <strong>No engineer is assigned yet.</strong>
+      <p>Assign the ticket first if you want to move it to the assigned status.</p>
+    </div>
+  }
+
+  @if (isTerminalStatus) {
+    <div class="ticket-status-dialog__message">
+      <strong>This ticket is locked.</strong>
+      <p>Resolved, closed, and cancelled tickets cannot be changed.</p>
+    </div>
+  } @else {
+    <mat-form-field appearance="outline">
+      <mat-label>Change status to</mat-label>
+      <mat-select [formControl]="statusControl">
+        <mat-option [value]="0" disabled>Select new status</mat-option>
+        @for (status of statusOptions(); track status.value) {
+          <mat-option [value]="status.value">{{ status.label }}</mat-option>
+        }
+      </mat-select>
+      @if (statusControl.hasError('required') || statusControl.hasError('min')) {
+        <mat-error>Select the new status.</mat-error>
+      }
+    </mat-form-field>
+  }
+
+  @if (!isTerminalStatus) {
+    <mat-form-field appearance="outline">
+      <mat-label>Notes</mat-label>
+      <textarea
+        matInput
+        rows="4"
+        [formControl]="noteControl"
+        placeholder="Why is this status changing?"
+      ></textarea>
+      @if (noteControl.hasError('required') && noteControl.touched) {
+        <mat-error>Notes are required.</mat-error>
+      }
+      @if (noteControl.hasError('maxlength')) {
+        <mat-error>Maximum 2000 characters allowed.</mat-error>
+      }
+    </mat-form-field>
+  }
+
+  <footer>
+    <button mat-stroked-button type="button" (click)="cancel()">{{ isTerminalStatus ? 'Close' : 'Cancel' }}</button>
+    @if (!isTerminalStatus) {
+      <button mat-flat-button color="primary" type="button" (click)="confirm()">Update status</button>
+    }
+  </footer>
+</section>

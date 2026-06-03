@@ -1,0 +1,70 @@
+<section class="reports-page">
+  <app-page-header
+    eyebrow="Operational insight"
+    title="Report Center"
+    description="Live operational, finance, and tenant reports now share one reporting center, with direct menu access and user-wise report ordering."
+  >
+    <div page-actions class="reports-page__actions">
+      <a mat-stroked-button routerLink="/dashboard">Open dashboard</a>
+      @if (canOpenReceivablesAging()) {
+        <a mat-flat-button routerLink="/reports/finance/receivables-aging">Receivables aging</a>
+      }
+    </div>
+  </app-page-header>
+
+  <div class="reports-page__intro">
+    <mat-card class="reports-panel reports-panel--spotlight">
+      <p class="section-kicker">Reporting center</p>
+      <h2>Operational follow-up, finance control, and management insight now share one report center</h2>
+      <p>
+        The current report set is designed around real operator needs: due payments, trial conversion, renewal planning,
+        collections, receivables, and tenant coverage. That gives subscription, finance, and management users immediate
+        value while keeping the reporting model clean enough for saved views and advanced analytics later.
+      </p>
+      <p class="reports-page__hint">Drag the cards below to set your personal report order in the menu and this page.</p>
+    </mat-card>
+  </div>
+
+  @if (isSavingOrder()) {
+    <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+  }
+
+  <div class="reports-grid" cdkDropList cdkDropListOrientation="mixed" (cdkDropListDropped)="reorderReportTracks($event)">
+    @for (track of reportTracks(); track track.title) {
+      <mat-card class="reports-panel reports-card" cdkDrag>
+        <div class="reports-card__header">
+          <p class="section-kicker">{{ track.eyebrow }}</p>
+          <button class="reports-card__drag" type="button" cdkDragHandle aria-label="Reorder report">
+            <span class="material-symbols-outlined">drag_indicator</span>
+          </button>
+        </div>
+        <h2>{{ track.title }}</h2>
+        <p>{{ track.description }}</p>
+
+        <ul class="reports-card__list">
+          @for (point of track.points; track point) {
+            <li>{{ point }}</li>
+          }
+        </ul>
+
+        <div class="reports-card__actions">
+          <a mat-stroked-button [routerLink]="track.route">{{ track.cta }}</a>
+        </div>
+      </mat-card>
+    }
+  </div>
+
+  <mat-card class="reports-panel">
+    <p class="section-kicker">Next delivery wave</p>
+    <h2>What can be layered on top of this reporting foundation next</h2>
+
+    <div class="reports-next">
+      @for (item of nextWave; track item) {
+        <article class="reports-next__item">
+          <span class="material-symbols-outlined">insights</span>
+          <p>{{ item }}</p>
+        </article>
+      }
+    </div>
+  </mat-card>
+</section>

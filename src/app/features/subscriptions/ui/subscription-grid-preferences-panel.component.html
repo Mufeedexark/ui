@@ -1,0 +1,87 @@
+<section class="preference-panel">
+  <div class="preference-panel__header">
+    <div>
+      <p class="section-kicker">Personalize view</p>
+      <h3>Subscriptions grid</h3>
+      <p>{{ visibleCount() }} visible columns and {{ exportCount() }} export columns selected.</p>
+    </div>
+
+    <div class="preference-panel__actions">
+      <button mat-stroked-button type="button" (click)="restoreCurrent()">Undo edits</button>
+      <button mat-stroked-button type="button" (click)="restoreDefaults()">Reset to defaults</button>
+      <button mat-stroked-button type="button" (click)="close.emit()">Close</button>
+    </div>
+  </div>
+
+  <div class="preference-panel__settings">
+    <app-searchable-select
+      [formControl]="sortByControl"
+      label="Default sort"
+      searchPlaceholder="Search sort options"
+      [options]="sortByOptions"
+    />
+
+    <app-searchable-select
+      [formControl]="pageSizeControl"
+      label="Default page size"
+      searchPlaceholder="Search page sizes"
+      [options]="pageSizeOptions"
+    />
+  </div>
+
+  <div class="preference-panel__columns">
+    @for (column of editableColumns(); track column.columnKey; let index = $index) {
+      <article class="preference-column">
+        <div class="preference-column__move">
+          <button mat-stroked-button type="button" (click)="moveColumn(index, -1)" [disabled]="index === 0">
+            Up
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            (click)="moveColumn(index, 1)"
+            [disabled]="index === editableColumns().length - 1"
+          >
+            Down
+          </button>
+        </div>
+
+        <div class="preference-column__identity">
+          <strong>{{ column.label }}</strong>
+          <small>{{ column.columnKey }}</small>
+        </div>
+
+        <mat-checkbox
+          [checked]="column.isVisible"
+          (change)="updateVisibility(index, $event.checked)"
+        >
+          Show in grid
+        </mat-checkbox>
+
+        <mat-checkbox
+          [checked]="column.isExportEnabled"
+          [disabled]="!column.isExportable"
+          (change)="updateExportEnabled(index, $event.checked)"
+        >
+          Include in export
+        </mat-checkbox>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Width</mat-label>
+          <input
+            matInput
+            type="number"
+            [value]="column.width ?? ''"
+            min="90"
+            max="420"
+            (input)="updateWidth(index, $any($event.target).value)"
+          />
+        </mat-form-field>
+      </article>
+    }
+  </div>
+
+  <div class="preference-panel__footer">
+    <button mat-flat-button type="button" (click)="submit()" [disabled]="saving()">Save personalization</button>
+  </div>
+</section>

@@ -1,0 +1,234 @@
+<section class="plan-page">
+      <app-page-header
+        eyebrow="Commercial setup"
+        title="Plans"
+        description="Define recurring billing behavior, pricing defaults, and country-specific overrides with a personalized grid and export layout."
+      >
+        <div page-actions class="plan-page__header-actions">
+          <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+          <button mat-stroked-button type="button" (click)="exportPlans()" [disabled]="!hasResults()">Export CSV</button>
+          @if (canManagePlans) {
+            <button mat-flat-button type="button" (click)="openCreate()">Add plan</button>
+          }
+        </div>
+      </app-page-header>
+
+      <div class="plan-page__summary">
+        <mat-card class="plan-summary">
+          <p class="section-kicker">Total plans</p>
+          <h2>{{ facade.totalCount() }}</h2>
+          <p>Commercial plans currently matching the selected filters.</p>
+        </mat-card>
+
+        <mat-card class="plan-summary">
+          <p class="section-kicker">Active on page</p>
+          <h2>{{ facade.activeCount() }}</h2>
+          <p>Plans available for new subscriptions.</p>
+        </mat-card>
+
+        <mat-card class="plan-summary">
+          <p class="section-kicker">Country prices</p>
+          <h2>{{ pricingCount() }}</h2>
+          <p>Configured country-specific pricing rows on this page.</p>
+        </mat-card>
+      </div>
+
+      <mat-card class="plan-panel">
+        <div class="plan-panel__filters">
+          <mat-form-field appearance="outline">
+            <mat-label>Search plans</mat-label>
+            <input matInput [formControl]="searchControl" placeholder="Plan name or code" />
+          </mat-form-field>
+
+          <app-searchable-select
+            [formControl]="sortControl"
+            label="Sort by"
+            searchPlaceholder="Search sort options"
+            [options]="sortSelectOptions"
+          />
+
+          <app-searchable-select
+            [formControl]="pageSizeControl"
+            label="Page size"
+            searchPlaceholder="Search page sizes"
+            [options]="pageSizeOptions"
+          />
+
+          @if (canPersonalizeView) {
+            <div class="plan-panel__settings">
+              <button
+                mat-icon-button
+                type="button"
+                class="plan-panel__settings-button"
+                (click)="togglePreferenceDialog()"
+                matTooltip="Grid settings"
+                aria-label="Grid settings"
+              >
+                <span class="material-symbols-outlined">settings</span>
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="app-loading-slot" [class.app-loading-slot--active]="facade.isLoading()" [attr.aria-hidden]="!facade.isLoading()">
+          @if (facade.isLoading()) {
+            <mat-progress-bar mode="indeterminate" />
+          }
+        </div>
+
+        @if (facade.errorMessage()) {
+          <div class="plan-panel__error">{{ facade.errorMessage() }}</div>
+        }
+
+        @if (hasResults()) {
+          <div class="plan-table">
+            <div class="plan-table__inner">
+              <div
+                class="plan-table__header plan-table__row"
+                [style.--plan-grid-template]="tableTemplateColumns()"
+                cdkDropList
+                cdkDropListOrientation="horizontal"
+                [cdkDropListData]="visibleColumns()"
+                (cdkDropListDropped)="reorderVisibleColumns($event)"
+              >
+                @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                  <div
+                    class="plan-table__header-cell"
+                    cdkDrag
+                    cdkDragLockAxis="x"
+                    [class.plan-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+                  >
+                    <button
+                      type="button"
+                      class="app-grid-sort-button plan-table__header-label"
+                      [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                      [disabled]="!column.isSortable"
+                      (click)="sortByColumn(column, $event)"
+                      [attr.aria-label]="'Sort by ' + column.label"
+                    >
+                      <span>{{ column.label }}</span>
+                      @if (isSortedColumn(column)) {
+                        <span class="material-symbols-outlined app-grid-sort-button__icon">
+                          {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                        </span>
+                      }
+                    </button>
+                    <span class="plan-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                    <button
+                      type="button"
+                      class="plan-table__resize-handle"
+                      (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                      [attr.aria-label]="'Resize ' + column.label + ' column'"
+                    ></button>
+                  </div>
+                }
+                <span class="plan-table__actions-header">Actions</span>
+              </div>
+
+              @for (plan of facade.plans(); track trackByPlan($index, plan)) {
+                <article class="plan-table__row plan-row" [style.--plan-grid-template]="tableTemplateColumns()">
+                  @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                    <div class="plan-cell" [style.min-width.px]="column.width ?? 120">
+                      <small class="plan-cell__label">{{ column.label }}</small>
+                      @if (isStatusColumn(column.columnKey)) {
+                        <span class="status-pill" [class.status-pill--inactive]="!plan.isActive">
+                          {{ getColumnText(plan, column.columnKey) }}
+                        </span>
+                      } @else if (isBooleanColumn(column.columnKey)) {
+                        <span class="micro-pill">{{ getColumnText(plan, column.columnKey) }}</span>
+                      } @else {
+                        <strong>{{ getColumnText(plan, column.columnKey) }}</strong>
+                      }
+                    </div>
+                  }
+
+                  <div class="plan-row__actions">
+                    @if (canManagePlans) {
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="plan-row__action-button"
+                        (click)="openEdit(plan)"
+                        matTooltip="Edit plan"
+                        aria-label="Edit plan"
+                      >
+                        <span class="material-symbols-outlined">edit</span>
+                      </button>
+                      <button
+                        mat-icon-button
+                        type="button"
+                        class="plan-row__action-button"
+                        (click)="toggleActive(plan)"
+                        [matTooltip]="plan.isActive ? 'Deactivate plan' : 'Activate plan'"
+                        [attr.aria-label]="plan.isActive ? 'Deactivate plan' : 'Activate plan'"
+                      >
+                        <span class="material-symbols-outlined">
+                          {{ plan.isActive ? 'toggle_off' : 'toggle_on' }}
+                        </span>
+                      </button>
+                    } @else {
+                      <span class="plan-row__readonly" matTooltip="Read-only access" aria-label="Read-only access">
+                        <span class="material-symbols-outlined">visibility</span>
+                      </span>
+                    }
+                  </div>
+                </article>
+              }
+            </div>
+          </div>
+
+          <div class="plan-panel__footer">
+            <span>{{ pageRangeLabel() }}</span>
+            <div class="plan-panel__pager">
+              <button mat-stroked-button type="button" (click)="previousPage()">Previous</button>
+              <span>Page {{ facade.pageNumber() }} of {{ facade.totalPages() }}</span>
+              <button mat-flat-button type="button" (click)="nextPage()">Next</button>
+            </div>
+          </div>
+        } @else {
+          <div class="plan-panel__empty">
+            <span class="material-symbols-outlined">article</span>
+            <h3>No plans found</h3>
+            <p>
+              @if (canManagePlans) {
+                Create a plan to define billing behavior and country-specific pricing for your products.
+              } @else {
+                No plans match the current filter.
+              }
+            </p>
+            @if (canManagePlans) {
+              <button mat-flat-button type="button" (click)="openCreate()">Create plan</button>
+            }
+          </div>
+        }
+      </mat-card>
+
+      @if (isPreferenceDialogOpen()) {
+        <div class="plan-panel__settings-modal" (click)="closePreferenceDialog()">
+          <div class="plan-panel__settings-modal-surface" (click)="$event.stopPropagation()">
+            <app-screen-grid-preferences-dialog
+              [opened]="isPreferenceDialogOpen()"
+              [preference]="screenPreference()"
+              [defaultPreference]="defaultScreenPreference"
+              [sortOptions]="sortOptions"
+              [saving]="isPreferenceSaving()"
+              (save)="savePreferences($event)"
+              (cancel)="closePreferenceDialog()"
+            />
+          </div>
+        </div>
+      }
+    </section>
+
+@if (facade.isDrawerOpen()) {
+  <app-plan-form-drawer
+    [opened]="facade.isDrawerOpen()"
+    [mode]="facade.drawerState().mode"
+    [plan]="facade.drawerState().plan"
+    [products]="facade.products()"
+    [countries]="facade.countries()"
+    [submitting]="facade.isSaving()"
+    (save)="savePlan($event)"
+    (cancel)="closeDrawer()"
+  />
+}

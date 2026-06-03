@@ -1,0 +1,274 @@
+<section class="notifications-page">
+  <app-page-header
+    eyebrow="Reminder center"
+    title="Notifications"
+    description="Track overdue collections, trial conversions, subscription renewals, AMC expiry windows, and grace-window escalation in one operational queue."
+  >
+    <div page-actions class="notifications-page__actions">
+      <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+      @if (canExport) {
+        <button mat-stroked-button type="button" (click)="exportRows()" [disabled]="!hasResults()">Export CSV</button>
+      }
+      @if (sessionService.hasPermission(APP_PERMISSIONS.reports.view)) {
+        <a mat-flat-button routerLink="/reports">Open reports</a>
+      }
+    </div>
+  </app-page-header>
+
+  <div
+    class="app-loading-slot"
+    [class.app-loading-slot--active]="isLoading() || isSummaryLoading()"
+    [attr.aria-hidden]="!(isLoading() || isSummaryLoading())"
+  >
+    @if (isLoading() || isSummaryLoading()) {
+      <mat-progress-bar mode="indeterminate" />
+    }
+  </div>
+
+  @if (errorMessage()) {
+    <mat-card class="notifications-panel notifications-panel--error">
+      <strong>Reminder center unavailable</strong>
+      <p>{{ errorMessage() }}</p>
+    </mat-card>
+  }
+
+  <div class="notifications-summary">
+    <mat-card class="notifications-panel notifications-panel--summary">
+      <p class="section-kicker">Queue load</p>
+      <h2>{{ summary()?.totalCount ?? 0 }} open reminders</h2>
+      <p>Focus first on critical and high-severity follow-up, then work the medium queue.</p>
+      <div class="notifications-summary__metrics">
+        <article>
+          <strong>{{ criticalCount() }}</strong>
+          <span>Critical</span>
+        </article>
+        <article>
+          <strong>{{ highCount() }}</strong>
+          <span>High</span>
+        </article>
+        <article>
+          <strong>{{ mediumCount() }}</strong>
+          <span>Medium</span>
+        </article>
+      </div>
+    </mat-card>
+
+    <mat-card class="notifications-panel">
+      <p class="section-kicker">Categories</p>
+      <h2>Reminder mix</h2>
+      <div class="notifications-summary__categories">
+        <button
+          type="button"
+          class="category-pill"
+          [class.category-pill--active]="categoryControl.value === ''"
+          (click)="selectCategory('')"
+        >
+          <strong>All</strong>
+          <span>{{ summary()?.totalCount ?? 0 }}</span>
+        </button>
+
+        @for (item of categoryOptions(); track trackCategory($index, item)) {
+          <button
+            type="button"
+            class="category-pill"
+            [class.category-pill--active]="categoryControl.value === item.category"
+            [class.category-pill--critical]="item.defaultSeverity === 'critical'"
+            [class.category-pill--high]="item.defaultSeverity === 'high'"
+            (click)="selectCategory(item.category)"
+          >
+            <strong>{{ item.label }}</strong>
+            <span>{{ item.count }}</span>
+          </button>
+        }
+      </div>
+    </mat-card>
+  </div>
+
+  <mat-card class="notifications-panel">
+    <div class="notifications-filters">
+      <mat-form-field appearance="outline">
+        <mat-label>Search reminders</mat-label>
+        <input
+          matInput
+          [formControl]="searchControl"
+          placeholder="Tenant, product, plan, instance, or message"
+        />
+      </mat-form-field>
+
+      <app-searchable-select
+        [formControl]="severityControl"
+        label="Severity"
+        searchPlaceholder="Search severities"
+        [options]="severityOptions"
+      />
+
+      <app-searchable-select
+        [formControl]="sortControl"
+        label="Sort by"
+        searchPlaceholder="Search sort options"
+        [options]="sortSelectOptions"
+      />
+
+      <app-searchable-select
+        [formControl]="pageSizeControl"
+        label="Page size"
+        searchPlaceholder="Search page sizes"
+        [options]="pageSizeOptions"
+      />
+
+      <button mat-stroked-button type="button" (click)="clearFilters()">Clear filters</button>
+
+      @if (canPersonalizeView) {
+        <div class="notifications-filters__settings">
+          <button
+            mat-icon-button
+            type="button"
+            class="notifications-filters__settings-button"
+            (click)="togglePreferenceDialog()"
+            matTooltip="Grid settings"
+            aria-label="Grid settings"
+          >
+            <span class="material-symbols-outlined">settings</span>
+          </button>
+        </div>
+      }
+    </div>
+  </mat-card>
+
+  <div class="notifications-results">
+    <div class="notifications-results__header">
+      <p>{{ pageRangeLabel() }}</p>
+      <div class="notifications-results__pager">
+        <button mat-stroked-button type="button" (click)="previousPage()" [disabled]="pageNumber() <= 1 || isLoading()">
+          Previous
+        </button>
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="nextPage()"
+          [disabled]="pageNumber() >= totalPages() || isLoading()"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+
+    @if (hasResults()) {
+      <div class="notifications-table">
+        <div class="notifications-table__inner">
+          <div
+            class="notifications-table__header notifications-table__row"
+            [style.--notifications-grid-template]="tableTemplateColumns()"
+            cdkDropList
+            cdkDropListOrientation="horizontal"
+            [cdkDropListData]="visibleColumns()"
+            (cdkDropListDropped)="reorderVisibleColumns($event)"
+          >
+            @for (column of visibleColumns(); track trackByColumn($index, column)) {
+              <div
+                class="notifications-table__header-cell"
+                cdkDrag
+                cdkDragLockAxis="x"
+                [class.notifications-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+              >
+                    <button
+                      type="button"
+                      class="app-grid-sort-button notifications-table__header-label"
+                      [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                      [disabled]="!column.isSortable"
+                      (click)="sortByColumn(column, $event)"
+                      [attr.aria-label]="'Sort by ' + column.label"
+                    >
+                      <span>{{ column.label }}</span>
+                      @if (isSortedColumn(column)) {
+                        <span class="material-symbols-outlined app-grid-sort-button__icon">
+                          {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                        </span>
+                      }
+                    </button>
+                    <span class="notifications-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                <button
+                  type="button"
+                  class="notifications-table__resize-handle"
+                  (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                  [attr.aria-label]="'Resize ' + column.label + ' column'"
+                ></button>
+              </div>
+            }
+            <span class="notifications-table__actions-header">Actions</span>
+          </div>
+
+          @for (reminder of reminders(); track trackReminder($index, reminder)) {
+            <article class="notifications-table__row reminder-row" [style.--notifications-grid-template]="tableTemplateColumns()">
+              @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                <div class="notification-cell" [style.min-width.px]="column.width ?? 120">
+                  <small class="notification-cell__label">{{ column.label }}</small>
+                  @if (isStatusColumn(column.columnKey)) {
+                    <span
+                      class="status-pill"
+                      [class.status-pill--critical]="column.columnKey === 'severity' && reminder.severity === 'critical'"
+                      [class.status-pill--high]="column.columnKey === 'severity' && reminder.severity === 'high'"
+                    >
+                      {{ getColumnText(reminder, column.columnKey) }}
+                    </span>
+                  } @else {
+                    <strong>{{ getColumnText(reminder, column.columnKey) }}</strong>
+                  }
+                </div>
+              }
+
+              <div class="reminder-row__actions">
+                @if (paymentRoute(reminder); as paymentAction) {
+                  <a
+                    mat-icon-button
+                    [routerLink]="paymentAction.path"
+                    [queryParams]="paymentAction.queryParams"
+                    [matTooltip]="paymentAction.label"
+                    aria-label="Record payment"
+                  >
+                    <span class="material-symbols-outlined">payments</span>
+                  </a>
+                }
+                @if (reminderRoute(reminder); as action) {
+                  <a
+                    mat-icon-button
+                    [routerLink]="action.path"
+                    [queryParams]="action.queryParams ?? null"
+                    [matTooltip]="action.label"
+                    aria-label="Open related report"
+                  >
+                    <span class="material-symbols-outlined">open_in_new</span>
+                  </a>
+                } @else if (!paymentRoute(reminder)) {
+                  <span class="reminder-row__readonly">N/A</span>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      </div>
+    } @else {
+      <mat-card class="notifications-panel notifications-panel--empty">
+        <p class="section-kicker">All clear</p>
+        <h2>No reminders match the current filters</h2>
+        <p>Try clearing filters or come back after new payment and lifecycle events land.</p>
+      </mat-card>
+    }
+  </div>
+
+  @if (isPreferenceDialogOpen()) {
+    <div class="notifications-filters__settings-modal" (click)="closePreferenceDialog()">
+      <div class="notifications-filters__settings-modal-surface" (click)="$event.stopPropagation()">
+        <app-screen-grid-preferences-dialog
+          [opened]="isPreferenceDialogOpen()"
+          [preference]="screenPreference()"
+          [defaultPreference]="defaultScreenPreference"
+          [sortOptions]="sortOptions"
+          [saving]="isPreferenceSaving()"
+          (save)="savePreferences($event)"
+          (cancel)="closePreferenceDialog()"
+        />
+      </div>
+    </div>
+  }
+</section>

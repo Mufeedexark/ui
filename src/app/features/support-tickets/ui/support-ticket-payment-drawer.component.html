@@ -1,0 +1,61 @@
+@if (opened()) {
+  <aside class="payment-drawer">
+    <form class="payment-drawer__panel" [formGroup]="form" (ngSubmit)="submit()">
+      <header class="payment-drawer__header">
+        <div>
+          <span>Support payment</span>
+          <h3>{{ ticket()?.ticketNumber }}</h3>
+          @if (ticket()) {
+            <p>{{ ticket()?.tenantName }} | {{ ticket()?.title }}</p>
+          }
+        </div>
+        <button mat-stroked-button type="button" (click)="cancel.emit()">Close</button>
+      </header>
+
+      @if (ticket()) {
+        <div class="payment-drawer__amount">
+          <span>Amount to collect</span>
+          <strong>{{ ticket()?.chargeAmount | currency: ticket()?.currency : 'code' }}</strong>
+        </div>
+      }
+
+      <mat-divider />
+
+      <div class="payment-drawer__grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Payment date</mat-label>
+          <input matInput type="datetime-local" formControlName="paymentDateLocal" />
+        </mat-form-field>
+
+        <app-searchable-select
+          label="Payment mode"
+          [required]="true"
+          [options]="paymentModeOptions"
+          formControlName="paymentMode"
+        />
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Reference number</mat-label>
+        <input matInput formControlName="referenceNumber" />
+        <mat-hint>Required for bank, UPI, and card payments.</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Collected by</mat-label>
+        <input matInput formControlName="collectedBy" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Notes</mat-label>
+        <textarea matInput rows="4" formControlName="notes"></textarea>
+      </mat-form-field>
+
+      <div class="payment-drawer__actions">
+        <button mat-flat-button color="primary" type="submit" [disabled]="submitting()">
+          Record payment
+        </button>
+      </div>
+    </form>
+  </aside>
+}

@@ -1,0 +1,109 @@
+@if (opened()) {
+  <aside class="ticket-drawer">
+    <form class="ticket-drawer__panel" [formGroup]="form" (ngSubmit)="submit()">
+      <header class="ticket-drawer__header">
+        <div>
+          <span>Support desk</span>
+          <h3>{{ headerTitle() }}</h3>
+        </div>
+        <div class="ticket-drawer__header-actions">
+          <button mat-stroked-button type="button" (click)="cancel.emit()">Close</button>
+          @if (mode() === 'create') {
+            <button mat-stroked-button type="button" (click)="clearForm()">Clear</button>
+          }
+          <button mat-flat-button color="primary" type="submit" [disabled]="submitting()">
+            {{ submitLabel() }}
+          </button>
+        </div>
+      </header>
+
+      <mat-divider />
+
+      <section class="ticket-drawer__grid">
+        <app-searchable-select
+          label="Tenant"
+          [required]="true"
+          [options]="tenantOptions()"
+          formControlName="tenantId"
+        />
+
+        <app-searchable-select
+          label="Subscription"
+          [required]="true"
+          [options]="subscriptionOptions()"
+          formControlName="subscriptionId"
+        />
+
+        <app-searchable-select
+          label="Assigned to"
+          [required]="mode() === 'create'"
+          [hint]="assignmentHint()"
+          [options]="assignmentUserOptions()"
+          formControlName="assignedToUserId"
+        />
+      </section>
+
+      <div class="ticket-drawer__coverage">
+        <span class="material-symbols-outlined">verified</span>
+        <p>{{ coverageMessage() }}</p>
+      </div>
+
+      <section class="ticket-drawer__grid">
+        <app-searchable-select
+          label="Category"
+          [required]="true"
+          [options]="categoryOptions"
+          formControlName="category"
+        />
+
+        <app-searchable-select
+          label="Priority"
+          [required]="true"
+          [options]="priorityOptions"
+          formControlName="priority"
+        />
+      </section>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Title</mat-label>
+        <input matInput formControlName="title" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Description</mat-label>
+        <textarea matInput rows="5" formControlName="description"></textarea>
+      </mat-form-field>
+
+      <section class="ticket-drawer__charge">
+        <mat-slide-toggle formControlName="isChargeable">
+          Chargeable support
+        </mat-slide-toggle>
+
+        @if (!canOverrideCharge() && form.controls.isChargeable.value) {
+          <small>Payment is required before this ticket can move forward.</small>
+        }
+      </section>
+
+      @if (form.controls.isChargeable.value) {
+        <section class="ticket-drawer__grid">
+          <mat-form-field appearance="outline">
+            <mat-label>Charge amount</mat-label>
+            <input matInput type="number" min="0" step="0.01" formControlName="chargeAmount" />
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Currency</mat-label>
+            <input matInput maxlength="3" formControlName="currency" />
+          </mat-form-field>
+
+          <app-searchable-select
+            label="Charge reason"
+            [required]="true"
+            [options]="chargeReasonOptions"
+            formControlName="chargeReason"
+          />
+        </section>
+      }
+    </form>
+  </aside>
+}

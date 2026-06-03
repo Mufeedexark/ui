@@ -1,0 +1,430 @@
+<section class="subscription-page">
+      <app-page-header
+        eyebrow="Lifecycle control"
+        title="Subscriptions"
+        description="Create and operate product subscriptions by tenant, plan, and instance key, with optional trials and personalized grid/export columns."
+      >
+        <div page-actions class="subscription-page__header-actions">
+          <button mat-stroked-button type="button" (click)="refresh()">Refresh</button>
+          <button mat-stroked-button type="button" (click)="exportSubscriptions()" [disabled]="!hasResults()">Export CSV</button>
+          @if (canCreateSubscriptions) {
+            <button mat-flat-button type="button" (click)="openCreate()">Create subscription</button>
+          }
+        </div>
+      </app-page-header>
+
+      @if (facade.issuedSecret(); as issuedSecret) {
+        <mat-card class="secret-panel">
+          <div>
+            <p class="section-kicker">Credential issued</p>
+            <h2>Copy this subscription secret now</h2>
+            <p>Store it securely in the downstream product API. You can also review the latest stored secret later from the subscription editor.</p>
+          </div>
+          <div class="secret-panel__grid">
+            <div>
+              <strong>Subscription ID</strong>
+              <span>{{ issuedSecret.subscriptionId }}</span>
+            </div>
+            <div>
+              <strong>Subscription Key</strong>
+              <span>{{ issuedSecret.subscriptionKey }}</span>
+            </div>
+            <div class="secret-panel__full">
+              <strong>Subscription Secret</strong>
+              <code>{{ issuedSecret.subscriptionSecret }}</code>
+            </div>
+          </div>
+          <div class="secret-panel__actions">
+            <button mat-stroked-button type="button" (click)="downloadIssuedSecret()">Download file</button>
+            <button mat-stroked-button type="button" (click)="clearIssuedSecret()">Dismiss</button>
+          </div>
+        </mat-card>
+      }
+
+      <div class="subscription-page__summary">
+        <mat-card class="subscription-summary">
+          <p class="section-kicker">Total subscriptions</p>
+          <h2>{{ facade.totalCount() }}</h2>
+          <p>Subscriptions matching the current view.</p>
+        </mat-card>
+
+        <mat-card class="subscription-summary">
+          <p class="section-kicker">Active</p>
+          <h2>{{ facade.activeCount() }}</h2>
+          <p>Live subscriptions currently in service.</p>
+        </mat-card>
+
+        <mat-card class="subscription-summary">
+          <p class="section-kicker">Trials</p>
+          <h2>{{ facade.trialCount() }}</h2>
+          <p>Subscriptions running inside a trial window.</p>
+        </mat-card>
+
+        <mat-card class="subscription-summary">
+          <p class="section-kicker">Payment pending</p>
+          <h2>{{ facade.paymentPendingCount() }}</h2>
+          <p>Subscriptions waiting for first payment or renewal.</p>
+        </mat-card>
+      </div>
+
+      <mat-card class="subscription-panel">
+        <div class="subscription-panel__filters">
+          <mat-form-field appearance="outline">
+            <mat-label>Search subscriptions</mat-label>
+            <input
+              matInput
+              [formControl]="searchControl"
+              placeholder="Tenant, product, plan, or instance key"
+            />
+          </mat-form-field>
+
+          <app-searchable-select
+            [formControl]="sortControl"
+            label="Sort by"
+            searchPlaceholder="Search sort options"
+            [options]="sortSelectOptions"
+          />
+
+          <app-searchable-select
+            [formControl]="pageSizeControl"
+            label="Page size"
+            searchPlaceholder="Search page sizes"
+            [options]="pageSizeOptions"
+          />
+
+          @if (canPersonalizeView) {
+            <div class="subscription-panel__settings">
+              <button
+                mat-icon-button
+                type="button"
+                class="subscription-panel__settings-button"
+                (click)="togglePreferenceDialog()"
+                matTooltip="Grid settings"
+                aria-label="Grid settings"
+              >
+                <span class="material-symbols-outlined">settings</span>
+              </button>
+            </div>
+          }
+        </div>
+
+        <div class="subscription-panel__quick-filters">
+          @for (filter of supportCoverageQuickFilterOptions; track filter.value) {
+            <button
+              type="button"
+              class="subscription-panel__quick-filter"
+              [class.subscription-panel__quick-filter--active]="isActiveSupportCoverageQuickFilter(filter.value)"
+              (click)="applySupportCoverageQuickFilter(filter.value)"
+            >
+              {{ filter.label }}
+            </button>
+          }
+        </div>
+
+        <div class="app-loading-slot" [class.app-loading-slot--active]="facade.isLoading()" [attr.aria-hidden]="!facade.isLoading()">
+          @if (facade.isLoading()) {
+            <mat-progress-bar mode="indeterminate" />
+          }
+        </div>
+
+        @if (facade.errorMessage()) {
+          <div class="subscription-panel__error">{{ facade.errorMessage() }}</div>
+        }
+
+        @if (hasResults()) {
+          <div class="subscription-table">
+            <div class="subscription-table__inner">
+              <div
+                class="subscription-table__header subscription-table__row"
+                [style.--subscription-grid-template]="tableTemplateColumns()"
+                cdkDropList
+                cdkDropListOrientation="horizontal"
+                [cdkDropListData]="visibleColumns()"
+                (cdkDropListDropped)="reorderVisibleColumns($event)"
+              >
+                @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                  <div
+                    class="subscription-table__header-cell"
+                    cdkDrag
+                    cdkDragLockAxis="x"
+                    [class.subscription-table__header-cell--resizing]="resizingColumnKey() === column.columnKey"
+                  >
+                    <button
+                      type="button"
+                      class="app-grid-sort-button subscription-table__header-label"
+                      [class.app-grid-sort-button--active]="isSortedColumn(column)"
+                      [disabled]="!column.isSortable"
+                      (click)="sortByColumn(column, $event)"
+                      [attr.aria-label]="'Sort by ' + column.label"
+                    >
+                      <span>{{ column.label }}</span>
+                      @if (isSortedColumn(column)) {
+                        <span class="material-symbols-outlined app-grid-sort-button__icon">
+                          {{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+                        </span>
+                      } @else if (column.isSortable) {
+                        <span class="material-symbols-outlined app-grid-sort-button__icon">
+                          unfold_more
+                        </span>
+                      }
+                    </button>
+                    <span class="subscription-table__header-icon material-symbols-outlined" cdkDragHandle>drag_indicator</span>
+                    <button
+                      type="button"
+                      class="subscription-table__resize-handle"
+                      (pointerdown)="startColumnResize($event, column.columnKey, column.width ?? 140)"
+                      [attr.aria-label]="'Resize ' + column.label + ' column'"
+                    ></button>
+                  </div>
+                }
+                <span class="subscription-table__actions-header">Actions</span>
+              </div>
+
+              @for (subscription of facade.subscriptions(); track trackBySubscription($index, subscription)) {
+                <article
+                  class="subscription-table__row subscription-row"
+                  [style.--subscription-grid-template]="tableTemplateColumns()"
+                >
+                  @for (column of visibleColumns(); track trackByColumn($index, column)) {
+                    <div class="subscription-cell" [style.min-width.px]="column.width ?? 120">
+                      <small class="subscription-cell__label">{{ column.label }}</small>
+                      @if (isPillColumn(column.columnKey)) {
+                        <span
+                          class="status-pill"
+                          [ngClass]="column.columnKey === 'supportCoverageStatus'
+                            ? getSupportCoverageStatusClass(subscription.supportCoverageStatus)
+                            : getStatusClass(subscription.status)"
+                        >
+                          {{ getColumnText(subscription, column.columnKey) }}
+                        </span>
+                      } @else {
+                        <strong>{{ getColumnText(subscription, column.columnKey) }}</strong>
+                      }
+                    </div>
+                  }
+
+                  <div class="subscription-row__actions">
+                    @if (hasSubscriptionActions) {
+                      @if (canOpenPaymentCollection(subscription)) {
+                        <a
+                          mat-icon-button
+                          class="subscription-row__action-button"
+                          [routerLink]="['/payments']"
+                          [queryParams]="{ subscriptionId: subscription.id }"
+                          matTooltip="Record due payment"
+                          aria-label="Record due payment"
+                        >
+                          <span class="material-symbols-outlined">payments</span>
+                        </a>
+                      }
+                      @if (canViewAnalysis) {
+                        <a
+                          mat-icon-button
+                          class="subscription-row__action-button"
+                          [routerLink]="['/subscriptions/analysis']"
+                          [queryParams]="{ subscriptionId: subscription.id }"
+                          matTooltip="Open subscription analysis"
+                          aria-label="Open subscription analysis"
+                        >
+                          <span class="material-symbols-outlined">monitoring</span>
+                        </a>
+                      }
+                      @if (canEditSubscriptions) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="subscription-row__action-button"
+                          (click)="openEdit(subscription)"
+                          matTooltip="Edit subscription"
+                          aria-label="Edit subscription"
+                        >
+                          <span class="material-symbols-outlined">edit</span>
+                        </button>
+                      }
+                      @if (canManageConfiguration) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="subscription-row__action-button"
+                          (click)="openConfiguration(subscription)"
+                          [matTooltip]="subscription.hasConfiguration ? 'Edit configuration' : 'Set configuration'"
+                          aria-label="Subscription configuration"
+                        >
+                          <span class="material-symbols-outlined">tune</span>
+                        </button>
+                      }
+                      @if (canActivateTrial(subscription)) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="subscription-row__action-button"
+                          (click)="openTrialEditor(subscription)"
+                          [disabled]="isTrialSubmitting() && activeTrialEditorId() === subscription.id"
+                          matTooltip="Enable trial"
+                          aria-label="Enable trial"
+                        >
+                          <span class="material-symbols-outlined">timer_play</span>
+                        </button>
+                      }
+                      @if (canDownloadCredentials(subscription)) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="subscription-row__action-button"
+                          (click)="downloadSubscriptionKey(subscription)"
+                          matTooltip="Download subscription key file"
+                          aria-label="Download subscription key file"
+                        >
+                          <span class="material-symbols-outlined">download</span>
+                        </button>
+                      }
+                      @if (canReissueCredentials(subscription)) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="subscription-row__action-button"
+                          (click)="reissueSecret(subscription)"
+                          matTooltip="Reissue secret"
+                          aria-label="Reissue secret"
+                        >
+                          <span class="material-symbols-outlined">key_vertical</span>
+                        </button>
+                      }
+                      @if (canCancelSubscriptions) {
+                        <button
+                          mat-icon-button
+                          type="button"
+                          class="subscription-row__action-button subscription-row__action-button--danger"
+                          (click)="cancelSubscription(subscription)"
+                          [disabled]="subscription.status === 'Cancelled'"
+                          matTooltip="Cancel subscription"
+                          aria-label="Cancel subscription"
+                        >
+                          <span class="material-symbols-outlined">cancel</span>
+                        </button>
+                      }
+                    } @else {
+                      <span class="subscription-row__readonly">Read only</span>
+                    }
+                  </div>
+
+                  @if (activeTrialEditorId() === subscription.id) {
+                    <div class="subscription-row__editor">
+                      <div class="subscription-row__editor-grid">
+                        <mat-form-field appearance="outline">
+                          <mat-label>Trial start</mat-label>
+                          <input matInput [matDatepicker]="trialEditorStartPicker" [formControl]="trialStartControl" readonly (click)="trialEditorStartPicker.open()" />
+                          <button mat-icon-button matSuffix type="button" (click)="trialEditorStartPicker.open()" aria-label="Choose trial start date">
+                            <span class="material-symbols-outlined">calendar_month</span>
+                          </button>
+                          <mat-datepicker #trialEditorStartPicker />
+                        </mat-form-field>
+
+                        <mat-form-field appearance="outline">
+                          <mat-label>Trial end</mat-label>
+                          <input matInput [matDatepicker]="trialEditorEndPicker" [formControl]="trialEndControl" readonly (click)="trialEditorEndPicker.open()" />
+                          <button mat-icon-button matSuffix type="button" (click)="trialEditorEndPicker.open()" aria-label="Choose trial end date">
+                            <span class="material-symbols-outlined">calendar_month</span>
+                          </button>
+                          <mat-datepicker #trialEditorEndPicker />
+                        </mat-form-field>
+
+                        <mat-form-field appearance="outline" class="subscription-row__editor-remarks">
+                          <mat-label>Remarks</mat-label>
+                          <input matInput [formControl]="trialRemarksControl" placeholder="Optional note for the trial activation" />
+                        </mat-form-field>
+                      </div>
+
+                      <div class="subscription-row__editor-actions">
+                        <button
+                          mat-flat-button
+                          type="button"
+                          (click)="activateTrial(subscription)"
+                          [disabled]="isTrialSubmitting()"
+                        >
+                          Activate trial
+                        </button>
+                        <button mat-stroked-button type="button" (click)="closeTrialEditor()" [disabled]="isTrialSubmitting()">
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          </div>
+
+          <div class="subscription-panel__footer">
+            <span>{{ pageRangeLabel() }}</span>
+            <div class="subscription-panel__pager">
+              <button mat-stroked-button type="button" (click)="previousPage()">Previous</button>
+              <span>Page {{ facade.pageNumber() }} of {{ facade.totalPages() }}</span>
+              <button mat-flat-button type="button" (click)="nextPage()">Next</button>
+            </div>
+          </div>
+        } @else {
+          <div class="subscription-panel__empty">
+            <span class="material-symbols-outlined">all_inclusive</span>
+            <h3>No subscriptions found</h3>
+            <p>
+              @if (canCreateSubscriptions) {
+                Create the first tenant subscription and issue its validation credentials.
+              } @else {
+                No subscriptions match the current filter.
+              }
+            </p>
+            @if (canCreateSubscriptions) {
+              <button mat-flat-button type="button" (click)="openCreate()">Create subscription</button>
+            }
+          </div>
+        }
+      </mat-card>
+    </section>
+
+    @if (isPreferenceDialogOpen()) {
+      <div class="subscription-panel__settings-modal" (click)="closePreferenceDialog()">
+        <div class="subscription-panel__settings-modal-surface" (click)="$event.stopPropagation()">
+          <app-screen-grid-preferences-dialog
+            [opened]="isPreferenceDialogOpen()"
+            [preference]="screenPreference()"
+            [defaultPreference]="defaultScreenPreference"
+            [sortOptions]="sortOptions"
+            [saving]="isPreferenceSaving()"
+            (save)="savePreferences($event)"
+            (cancel)="closePreferenceDialog()"
+          />
+        </div>
+      </div>
+    }
+
+@if (facade.isDrawerOpen()) {
+  @if (facade.drawerMode() === 'create' || facade.drawerMode() === 'edit') {
+    <app-subscription-form-drawer
+      [opened]="facade.isDrawerOpen()"
+      [mode]="facade.editorState().mode"
+      [subscription]="facade.editorState().subscription"
+      [tenants]="facade.tenants()"
+      [products]="facade.products()"
+      [plans]="facade.plans()"
+      [submitting]="facade.isSaving()"
+      [storedSecret]="facade.storedSecret()"
+      [secretLoading]="facade.isStoredSecretLoading()"
+      [canManageSecret]="canReissueSecrets"
+      (save)="saveSubscription($event)"
+      (reissueSecretRequested)="reissueSecretFromDrawer()"
+      (cancel)="closeDrawer()"
+    />
+  } @else if (facade.drawerMode() === 'configuration') {
+    <app-subscription-configuration-drawer
+      [opened]="facade.isDrawerOpen()"
+      [subscription]="facade.configurationTarget()"
+      [configuration]="facade.configuration()"
+      [loading]="facade.isConfigurationLoading()"
+      [submitting]="facade.isConfigurationSaving()"
+      [canEdit]="canManageConfiguration"
+      (save)="saveConfiguration($event)"
+      (cancel)="closeDrawer()"
+    />
+  }
+}

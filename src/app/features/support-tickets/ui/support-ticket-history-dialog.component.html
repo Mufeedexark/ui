@@ -1,0 +1,127 @@
+<section class="ticket-history-dialog">
+  <header>
+    <div class="ticket-history-dialog__heading">
+      <span class="material-symbols-outlined">history</span>
+      <div>
+        <p>Ticket history</p>
+        <h2>{{ data.ticket.ticketNumber }}</h2>
+        <span class="ticket-history-dialog__subtitle">{{ data.ticket.tenantName }} | {{ data.ticket.title }}</span>
+      </div>
+    </div>
+    <button mat-stroked-button type="button" class="ticket-history-dialog__close" (click)="close()">Close</button>
+  </header>
+
+  <section class="ticket-history-dialog__summary">
+    <article>
+      <small>Status</small>
+      <span class="status-pill" [ngClass]="getStatusClass(data.ticket.status)">
+        {{ formatLabel(data.ticket.status) }}
+      </span>
+    </article>
+    <article>
+      <small>Assigned to</small>
+      <strong>{{ data.ticket.assignedToUserName || 'Unassigned' }}</strong>
+    </article>
+    <article>
+      <small>Coverage</small>
+      <span class="status-pill" [ngClass]="getCoverageClass(data.ticket.coverageStatus)">
+        {{ formatLabel(data.ticket.coverageStatus) }}
+      </span>
+    </article>
+    <article>
+      <small>Charge</small>
+      <span class="status-pill" [ngClass]="getChargeClass()">
+        @if (data.ticket.isChargeable) {
+          {{ data.ticket.chargeAmount | currency: data.ticket.currency : 'code' }}
+        } @else {
+          Free
+        }
+      </span>
+    </article>
+  </section>
+
+  <div class="ticket-history-dialog__section">
+    <div class="ticket-history-dialog__section-header">
+      <h3>Assignment history</h3>
+      <small>{{ assignmentHistory.length }} events</small>
+    </div>
+    @if (assignmentHistory.length) {
+      <ol class="ticket-history-dialog__timeline">
+        @for (history of assignmentHistory; track history.id) {
+          <li>
+            <div class="ticket-history-dialog__dot ticket-history-dialog__dot--info"></div>
+            <div class="ticket-history-dialog__timeline-content">
+              <strong>
+                @if (history.fromAssignedToUserName) {
+                  {{ history.fromAssignedToUserName }} reassigned to {{ history.toAssignedToUserName || 'Unassigned' }}
+                } @else {
+                  Assigned to {{ history.toAssignedToUserName || 'Unassigned' }}
+                }
+              </strong>
+              <p>{{ history.note }}</p>
+              <small>
+                {{ history.changedBy || 'System' }} |
+                {{ history.changedAtUtc | date: 'dd-MMM-yyyy HH:mm' }}
+              </small>
+            </div>
+          </li>
+        }
+      </ol>
+    } @else {
+      <div class="ticket-history-dialog__empty">No assignment history recorded yet.</div>
+    }
+  </div>
+
+  <div class="ticket-history-dialog__section">
+    <div class="ticket-history-dialog__section-header">
+      <h3>Status lifecycle</h3>
+      <small>{{ statusHistory.length }} events</small>
+    </div>
+    @if (statusHistory.length) {
+      <ol class="ticket-history-dialog__timeline">
+        @for (history of statusHistory; track history.id) {
+          <li>
+            <div class="ticket-history-dialog__dot"></div>
+            <div class="ticket-history-dialog__timeline-content">
+              <strong>
+                @if (history.fromStatus) {
+                  {{ formatLabel(history.fromStatus) }} to
+                }
+                {{ formatLabel(history.toStatus) }}
+              </strong>
+              <p>{{ history.note }}</p>
+              <small>
+                {{ history.changedBy || 'System' }} |
+                {{ history.changedAtUtc | date: 'dd-MMM-yyyy HH:mm' }}
+              </small>
+            </div>
+          </li>
+        }
+      </ol>
+    } @else {
+      <div class="ticket-history-dialog__empty">No status history recorded yet.</div>
+    }
+  </div>
+
+  <div class="ticket-history-dialog__section">
+    <div class="ticket-history-dialog__section-header">
+      <h3>Notes</h3>
+      <small>{{ notes.length }} entries</small>
+    </div>
+    @if (notes.length) {
+      <div class="ticket-history-dialog__notes">
+        @for (note of notes; track note.id) {
+          <article>
+            <p>{{ note.note }}</p>
+            <small>
+              {{ note.createdBy || 'System' }} |
+              {{ note.createdAtUtc | date: 'dd-MMM-yyyy HH:mm' }}
+            </small>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="ticket-history-dialog__empty">No additional notes recorded.</div>
+    }
+  </div>
+</section>
